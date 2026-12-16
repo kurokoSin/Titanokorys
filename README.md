@@ -1,8 +1,8 @@
 # Titanokorys
 
-Titanokorys records your times from **EA SPORTS WRC** on PS5. Take screenshots of the results screens on the PS5, copy them to a USB drive, and import them into the app. The app reads the times with OCR (text recognition) and keeps one row per run. You can then look at the runs, graphs of each stage, and a practice analysis.
+**English** | [日本語](README.ja.md)
 
-Japanese: [README.ja.md](README.ja.md)
+Titanokorys records your times from **EA SPORTS WRC** on PS5. Take screenshots of the results screens on the PS5, copy them to a USB drive, and import them into the app. The app reads the times with OCR (text recognition) and keeps one row per run. You can then look at the runs, graphs of each stage, and a practice analysis.
 
 ## What the app does
 
