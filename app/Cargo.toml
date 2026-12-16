@@ -1,0 +1,11 @@
+[workspace]
+resolver = "2"
+members = ["core", "src-tauri"]
+
+[workspace.package]
+edition = "2021"
+license = "MIT"
+
+# 依存(image・regex・ort の糊)は debug ビルドでも最適化する。ワークスペースの各 crate は既定のまま。
+[profile.dev.package."*"]
+opt-level = 3

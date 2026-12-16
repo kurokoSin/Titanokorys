@@ -1,0 +1,233 @@
+{% extends "base.html" %}
+{% block title %}{{ t("import-title") }}{% endblock %}
+{% block head %}
+<style>
+section.panel { margin-bottom: 16px; }
+section.panel h2 { margin: 0 0 10px; font-size: 17px; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin: 10px 0 4px; }
+button.big { padding: 10px 18px; font-size: 16px; }
+button:disabled { opacity: .55; cursor: default; }
+button.linklike { background: none; border: none; padding: 0; color: var(--accent-ink); text-decoration: underline; cursor: pointer; font: inherit; }
+.toggle { display: inline-flex; gap: 6px; align-items: center; margin-top: 10px; }
+.toggle input { width: 16px; height: 16px; margin: 0; }
+.headline { font-size: 17px; margin: 0 0 6px; }
+.hint { display: block; color: var(--text-secondary); font-size: 13px; }
+.folder { word-break: break-all; }
+progress { width: 100%; height: 14px; accent-color: var(--accent-fill); }
+.note-list li { margin-bottom: 6px; }
+.notice { color: var(--text-secondary); }
+.errorline { color: var(--accent-ink); font-weight: 600; }
+</style>
+{% endblock %}
+{% block body %}
+<h1>{{ t("import-title") }}</h1>
+<p class="sub">{{ t("import-sub") }}</p>
+<p class="notice" id="no-tauri" hidden>{{ t("import-no-tauri") }}</p>
+<p class="errorline" id="import-error" role="alert"{% if not error %} hidden{% endif %}>{{ error }}</p>
+
+<section class="card pad panel" id="shots">
+  <h2>{{ t("import-shots-heading") }}</h2>
+  {% if not folder %}
+    <p>{{ t("import-pick-folder") }}</p>
+    <div class="actions"><button class="primary" data-cmd="choose_folder">{{ t("import-choose-folder") }}</button></div>
+  {% elif not folder_exists %}
+    <p>{{ t("import-folder-missing", folder=folder) }} {{ t("sep-dot") }} <button class="linklike small" data-cmd="choose_folder">{{ t("import-choose-other") }}</button></p>
+  {% else %}
+    <p class="folder small muted">{{ t("import-source") }}: {{ folder }} {{ t("sep-dot") }} <button class="linklike small" data-cmd="choose_folder">{{ t("import-choose-other") }}</button></p>
+    {% if not has_wrc_folder %}
+    <p class="small muted">{{ t("import-no-wrc-folder") }} {{ t("sep-dot") }} <button class="linklike small" data-cmd="create_wrc_folder">{{ t("import-make-wrc") }}</button></p>
+    {% endif %}
+    <div class="actions">
+      {% if counts %}
+        <button class="primary big" id="btn-import" data-cmd="start_import" data-busy="{{ '1' if running.active else '0' }}" {% if busy or counts.new_wrc == 0 %}disabled{% endif %}>{% if running.active %}{{ t("import-busy") }}{% else %}{{ t("import-go-prefix") }} {{ counts.new_wrc }} {{ t("import-go-suffix") }}{% endif %}</button>
+        <span class="small muted" id="counts-line">{{ t("import-counts-line", known=counts.known, other=counts.other) }}</span>
+      {% else %}
+        <button id="btn-count" data-cmd="count_now"{% if busy %} disabled{% endif %}>{{ t("import-search") }}</button>
+      {% endif %}
+    </div>
+  {% endif %}
+  <label class="toggle"><input type="checkbox" id="auto-detect" data-cmd="set_auto_detect" {% if auto_detect %}checked{% endif %}> {{ t("import-auto") }}</label>
+</section>
+
+<section class="card pad panel" id="progress" {% if not running.active %}hidden{% endif %}>
+  <h2>{{ t("import-progress-heading") }}</h2>
+  <progress id="prog-bar" max="{{ running.total if running.total > 0 else 1 }}" value="{{ running.done }}"></progress>
+  <p id="prog-text">{% if running.scanning %}{{ running.done }} / {{ running.total }} {{ t("import-scanning-suffix") }}{% else %}{{ running.done }} / {{ running.total }} {{ t("import-unit-sheets") }}{% if running.kind %} {{ t("sep-dot") }} {{ t("import-reading") }}: {{ running.kind }}{% if running.stage %}({{ running.stage }}){% endif %}{% endif %}{% endif %}</p>
+  <div class="actions"><button id="btn-cancel" data-cmd="cancel_import">{{ t("import-stop") }}</button></div>
+</section>
+
+{% if report %}
+<section class="card pad panel" id="result">
+  <h2>{{ t("import-result-heading") }}</h2>
+  <p class="headline"><strong>{{ t("import-result-headline", added=report.added|length, pb=report.pb_updates) }}</strong></p>
+  <p class="small muted">{{ t("import-result-counts", images=report.images, copied=report.copied, skipped=report.skipped) }}</p>
+  {% if report.added %}
+  <table>
+    <thead><tr><th>{{ t("import-th-stage") }}</th><th>{{ t("import-th-car") }}</th><th class="num">{{ t("import-th-time") }}</th><th>{{ t("import-th-mark") }}</th><th></th></tr></thead>
+    <tbody>
+    {% for run in report.added %}
+      <tr>
+        <td>{{ run.stage }}</td>
+        <td>{{ run.car }}</td>
+        <td class="num">{{ run.time }}</td>
+        <td>{% if run.pb %}<span class="badge best">{{ t("import-badge-pb") }}</span>{% endif %}{% if run.retired %}<span class="badge">{{ t("run-retired") }}</span>{% endif %}</td>
+        <td>{% if run.id %}<a class="stage-link" href="{{ url_for('run_page', run_id=run.id) }}">{{ t("import-run-details") }}</a>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+  {% if report.notes %}
+  <h2>{{ t("import-notes-heading") }}</h2>
+  <ul class="note-list">
+    {% for note in report.notes %}
+    <li>{{ note.text }}{% if note.hint %}<span class="hint">{{ note.hint }}</span>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+{% endif %}
+
+<section class="card pad panel" id="pacenotes">
+  <h2>{{ t("import-pacenotes-heading") }}</h2>
+  {% if pacenotes.done %}
+    <p>{{ t("import-pn-done", n=pacenotes.courses) }} {{ t("sep-dot") }} <button class="linklike" data-cmd="import_pacenotes_web" data-resume="0"{% if busy %} disabled{% endif %}>{{ t("import-pn-redo") }}</button></p>
+  {% else %}
+    <p>{{ t("import-pn-what") }}</p>
+    <p class="small muted">{{ t("import-pn-source") }} <button class="linklike" data-cmd="open_url" data-url="https://koenvh.nl/wrc/">koenvh.nl/wrc</button>{{ t("import-pn-source-note") }}</p>
+    {% if pacenotes.partial %}
+    <p class="small">{{ t("import-pn-partial", n=pacenotes.courses, total=pacenotes.total) }}</p>
+    {% endif %}
+    <div class="actions">
+      {% if pacenotes.partial %}
+        <button class="primary" data-cmd="import_pacenotes_web" data-resume="1"{% if busy %} disabled{% endif %}>{{ t("import-pn-resume") }}</button>
+        <button data-cmd="import_pacenotes_web" data-resume="0"{% if busy %} disabled{% endif %}>{{ t("import-pn-web") }}</button>
+      {% else %}
+        <button class="primary" data-cmd="import_pacenotes_web" data-resume="0"{% if busy %} disabled{% endif %}>{{ t("import-pn-web") }}</button>
+      {% endif %}
+      <button data-cmd="import_pacenotes_folder"{% if busy %} disabled{% endif %}>{{ t("import-pn-folder") }}</button>
+    </div>
+  {% endif %}
+  <p class="small muted" id="pacenote-status"{% if not pacenote_running %} hidden{% endif %}>{{ pacenote_running.done }} / {{ pacenote_running.total }} {{ t("import-pn-running") }}</p>
+  <div class="actions" id="pacenote-actions"{% if not pacenote_running %} hidden{% endif %}><button data-cmd="cancel_pacenotes">{{ t("import-stop") }}</button></div>
+  <p class="errorline" id="pacenote-error" role="alert"{% if not pacenote_error %} hidden{% endif %}>{{ pacenote_error }}</p>
+</section>
+
+<script>
+(function () {
+  "use strict";
+  const note = document.getElementById("no-tauri");
+  const tauri = window.__TAURI__;
+  // アプリの外(普通のブラウザ)では、操作を送る先が無いので説明だけ出して何もしない
+  if (!tauri || !tauri.core || !tauri.event) {
+    if (note) note.hidden = false;
+    return;
+  }
+  const invoke = tauri.core.invoke;
+  const listen = tauri.event.listen;
+  const $ = (id) => document.getElementById(id);
+
+  function showError(message) {
+    const el = $("import-error");
+    if (el) { el.textContent = String(message); el.hidden = false; }
+  }
+  function showPacenoteError(message) {
+    const el = $("pacenote-error");
+    if (el) { el.textContent = String(message); el.hidden = false; }
+  }
+  function call(cmd, args) {
+    return invoke(cmd, args || {}).catch((err) => showError(err));
+  }
+  // 進み具合の文(殻が出す payload: {scanning, done, total, kind, stage}。kind は画面の名前、無ければ null)
+  function progressText(p) {
+    if (p.scanning) return `${p.done} / ${p.total} {{ t("import-scanning-suffix") }}`;
+    let text = `${p.done} / ${p.total} {{ t("import-unit-sheets") }}`;
+    if (p.kind) {
+      text += ` {{ t("sep-dot") }} {{ t("import-reading") }}: ${p.kind}`;
+      if (p.stage) text += `(${p.stage})`;
+    }
+    return text;
+  }
+
+  document.addEventListener("click", (ev) => {
+    const btn = ev.target.closest("button[data-cmd]");
+    if (!btn || btn.disabled) return;
+    const cmd = btn.dataset.cmd;
+    if (cmd === "start_import") {
+      // 押した瞬間に変える(殻の応答を待つ。始められなかったら元に戻す)
+      const label = btn.dataset.label || btn.textContent;
+      btn.dataset.label = label;
+      btn.disabled = true;
+      btn.dataset.busy = "1";
+      btn.textContent = "{{ t("import-busy") }}";
+      invoke(cmd).catch((err) => {
+        btn.disabled = false;
+        btn.dataset.busy = "0";
+        btn.textContent = label;
+        showError(err);
+      });
+      return;
+    }
+    // ペースノートの操作の失敗は、ペースノートの欄に出す(スクショの取り込みの欄とは分ける)
+    if (cmd === "import_pacenotes_web") {
+      invoke(cmd, { resume: btn.dataset.resume === "1" }).catch(showPacenoteError);
+    } else if (cmd === "import_pacenotes_folder") {
+      invoke(cmd).catch(showPacenoteError);
+    } else if (cmd === "open_url") {
+      // 開く先は殻が決めている 1 つだけ(data-url は同じ URL を書いてある)
+      invoke(cmd, { url: btn.dataset.url }).catch(showPacenoteError);
+    } else {
+      call(cmd);
+    }
+  });
+
+  // 自動検知のトグル。殻が保存できなかったら、チェックを元に戻して理由を出す
+  document.addEventListener("change", (ev) => {
+    const box = ev.target;
+    if (box && box.dataset && box.dataset.cmd === "set_auto_detect") {
+      invoke("set_auto_detect", { enabled: box.checked }).catch((err) => {
+        box.checked = !box.checked;
+        showError(err);
+      });
+    }
+  });
+
+  // 進み具合は欄の中を書き換える。終わったら、結果を殻から取り直すために読み直す
+  listen("import-progress", (ev) => {
+    const p = ev.payload;
+    const sec = $("progress"), bar = $("prog-bar"), text = $("prog-text");
+    if (!sec || !bar || !text) return;
+    sec.hidden = false;
+    const btn = $("btn-import");
+    if (btn) { btn.disabled = true; btn.dataset.busy = "1"; btn.textContent = "{{ t("import-busy") }}"; }
+    bar.max = p.total > 0 ? p.total : 1;
+    bar.value = p.done;
+    text.textContent = progressText(p);
+  }).catch(() => {});
+  // 件数が変わったら、数字だけ書き換える(取り込み中は「取り込み中…」のままにする)
+  listen("import-counts", (ev) => {
+    const c = ev.payload;
+    if ($("btn-count")) { location.reload(); return; }
+    const line = $("counts-line");
+    if (line) line.textContent = `{{ t("import-counts-1") }} ${c.known} {{ t("import-counts-2") }} ${c.other} {{ t("import-counts-3") }}`;
+    const btn = $("btn-import");
+    // 取り込み中の文言は変えない
+    if (btn && btn.dataset.busy !== "1") {
+      btn.textContent = `{{ t("import-go-prefix") }} ${c.new_wrc} {{ t("import-go-suffix") }}`;
+      btn.disabled = c.new_wrc === 0;
+    }
+  }).catch(() => {});
+  listen("import-done", () => location.reload()).catch(() => {});
+  listen("pacenotes-progress", (ev) => {
+    const p = ev.payload;
+    const el = $("pacenote-status");
+    if (!el) return;
+    el.hidden = false;
+    el.textContent = `${p.done} / ${p.total} {{ t("import-pn-running") }}`;
+    const actions = $("pacenote-actions");
+    if (actions) actions.hidden = false;
+  }).catch(() => {});
+  listen("pacenotes-done", () => location.reload()).catch(() => {});
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ステージ別 — WRC タイム記録</title>
+<style>
+:root {
+  color-scheme: light;
+  --surface-0: #f4f4f2;
+  --surface-1: #ffffff;
+  --surface-2: #f0f0ee;
+  --line: #e2e2df;
+  --grid: #ececea;
+  --text-primary: #191919;
+  --text-secondary: #666666;
+  --accent: #e8590c;          /* ゲーム画面のオレンジに寄せた強調色(グラフには使わない) */
+  --accent-ink: #b3440a;
+  --accent-fill: #b3440a;     /* 白文字を載せる塗り(白との比 5.6:1)。--accent だと 3.6:1 で足りない */
+  --on-accent: #ffffff;
+  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600;
+  --series-5: #ee7fac; --series-6: #008a17; --series-7: #6a4ce2; --series-8: #ec4647;
+  --mono: ui-monospace, "SFMono-Regular", "DejaVu Sans Mono", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --surface-0: #111111;
+    --surface-1: #191919;
+    --surface-2: #222222;
+    --line: #2f2f2f;
+    --grid: #2a2a2a;
+    --text-primary: #efefef;
+    --text-secondary: #9c9c9c;
+    --accent: #ff7a2f;
+    --accent-ink: #ff9a5c;
+    --accent-fill: #ff7a2f;
+    --on-accent: #191919;     /* 明るいオレンジには黒文字(6.8:1)。白だと 2.6:1 */
+    --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05;
+    --series-5: #e24d8b; --series-6: #0aac23; --series-7: #9887ef; --series-8: #eb6263;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--surface-0); color: var(--text-primary);
+       font: 15px/1.55 system-ui, "Noto Sans CJK JP", "Noto Sans JP", sans-serif; }
+a { color: inherit; }
+header.top { background: var(--surface-1); border-bottom: 1px solid var(--line); }
+header.top .in { max-width: 1200px; margin: 0 auto; padding: 12px 20px; display: flex; align-items: baseline; gap: 24px; }
+header.top .brand { font-weight: 700; text-decoration: none; letter-spacing: .02em; border-left: 4px solid var(--accent); padding-left: 10px; }
+header.top nav a { color: var(--text-secondary); text-decoration: none; margin-right: 16px; }
+header.top nav a:hover { color: var(--text-primary); }
+header.top nav a.on { color: var(--text-primary); font-weight: 600; box-shadow: inset 0 -2px 0 var(--accent); padding-bottom: 4px; }
+/* 操作できる要素だと見て分かるように(アフォーダンス) */
+a.stage-link { color: var(--accent-ink); font-weight: 600; text-decoration: none; }
+a.stage-link:hover { text-decoration: underline; }
+a.cta { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 6px; background: var(--accent-fill);
+        color: var(--on-accent); font-weight: 600; text-decoration: none; }
+a.cta:hover { filter: brightness(1.05); }
+a.btn { display: inline-block; padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; text-decoration: none;
+        background: var(--surface-1); }
+a.btn:hover { background: var(--surface-2); }
+/* 要約の数字(画面の最初の見どころ) */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 12px 0 20px; }
+.tile { background: var(--surface-1); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+.tile .label { font-size: 12px; color: var(--text-secondary); }
+.tile .value { font-family: var(--mono); font-size: 26px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.tile .value .unit { font-size: 14px; font-weight: 400; color: var(--text-secondary); margin: 0 10px 0 2px; }
+.tile .value .dur .unit { font-size: 12px; margin: 0 4px 0 1px; }
+.tile .note { font-size: 12px; color: var(--text-secondary); }
+.tile.accent { border-color: var(--accent); }
+a.tile { display: block; text-decoration: none; color: inherit; }
+a.tile:hover { background: var(--surface-2); }
+.filters select { max-width: 260px; }
+.nowrap { white-space: nowrap; }
+/* 走行一覧: 日付の見出し行と、1 行を短く保つための指定 */
+table.runs tr.dayhead th { background: var(--surface-2); color: var(--text-primary); font-size: 13px; padding: 6px 10px; }
+table.runs th, table.runs td { padding-left: 8px; padding-right: 8px; }
+table.runs td.stagecell { min-width: 180px; }
+table.runs .sub2 { display: block; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+table.runs .car { display: inline-block; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+main { max-width: 1200px; margin: 0 auto; padding: 20px; }
+h1 { font-size: 22px; margin: 4px 0 2px; }
+h2 { font-size: 16px; margin: 28px 0 10px; }
+.sub { color: var(--text-secondary); margin: 0 0 16px; }
+.card { background: var(--surface-1); border: 1px solid var(--line); border-radius: 8px; }
+.pad { padding: 16px; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 12px; font-weight: 600; color: var(--text-secondary); white-space: nowrap; }
+tbody tr:last-child td { border-bottom: none; }
+tbody tr.link { cursor: pointer; }
+tbody tr.link:hover { background: var(--surface-2); }
+td.num, th.num { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.muted { color: var(--text-secondary); }
+.small { font-size: 12px; }
+.badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 4px;
+         border: 1px solid var(--line); color: var(--text-secondary); white-space: nowrap; }
+.badge.best { border-color: var(--accent); color: var(--accent-ink); }
+.badge.stale { border-style: dashed; }
+.filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-bottom: 14px; }
+.filters label { display: flex; flex-direction: column; font-size: 12px; color: var(--text-secondary); gap: 2px; }
+select, textarea, button { font: inherit; color: inherit; background: var(--surface-1); border: 1px solid var(--line);
+         border-radius: 6px; padding: 6px 8px; }
+button { cursor: pointer; }
+button.primary { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-accent); font-weight: 600; }
+.grid { display: grid; gap: 16px; }
+.cols-2 { grid-template-columns: 1fr 1fr; }
+@media (max-width: 800px) { .cols-2 { grid-template-columns: 1fr; } }
+dl.kv { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; margin: 0; }
+dl.kv dt { color: var(--text-secondary); font-size: 13px; }
+dl.kv dd { margin: 0; }
+.hero { display: flex; gap: 28px; flex-wrap: wrap; align-items: end; }
+.hero .big { font-family: var(--mono); font-size: 40px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.hero .label { font-size: 12px; color: var(--text-secondary); }
+.shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.shots img { width: 100%; border-radius: 6px; border: 1px solid var(--line); display: block; }
+.empty { padding: 40px; text-align: center; color: var(--text-secondary); }
+/* 名前で探す欄(ステージ別・走行一覧・車種で共通。_finder.html) */
+.finder { display: flex; align-items: center; gap: 10px; margin: 6px 0 10px; }
+.finder input { flex: 1; max-width: 460px; font: inherit; font-size: 16px; padding: 8px 12px; border: 1px solid var(--line);
+                border-radius: 8px; background: var(--surface-1); color: inherit; }
+.finder input:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent; }
+.finder .count { font-size: 13px; }
+[hidden] { display: none !important; }
+</style>
+<script>
+// 探す欄の入力を、サーバー側の webapp.search_text と同じ規則にそろえる(小文字・アクセント記号を外す。日本語はそのまま)
+const FOLD_TR = {"ø": "o", "æ": "ae", "œ": "oe", "ß": "ss", "ł": "l", "đ": "d", "ı": "i"};
+const fold = s => (s || "").toLowerCase().replace(/[øæœßłđı]/g, c => FOLD_TR[c]).normalize("NFKD").replace(/\p{M}/gu, "").trim();
+const foldWords = s => fold(s).split(/\s+/).filter(Boolean);
+</script>
+
+<style>
+/* ラリーへの目次: 国名を先頭に太く(スポンサー名より国のほうが見分けやすい) */
+.jump { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+.jump .pill { display: inline-flex; align-items: baseline; gap: 6px; padding: 4px 10px; border: 1px solid var(--line);
+              border-radius: 999px; text-decoration: none; font-size: 12px; background: var(--surface-1); }
+.jump .pill b { font-size: 13px; }
+.jump .pill:hover { border-color: var(--accent); }
+/* ラリーの見出し: 国 → ラリー名の順。表との間に区切りを入れて、どこからが次のラリーか分かるように */
+section.rally { margin-top: 26px; scroll-margin-top: 12px; }
+section.rally h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0 0 8px;
+                   padding-left: 10px; border-left: 4px solid var(--accent); font-size: 18px; }
+section.rally h2 .country { font-size: 13px; font-weight: 700; color: var(--text-secondary); }
+section.rally h2 .meta { font-size: 12px; font-weight: 400; color: var(--text-secondary); }
+/* 列の幅はどのラリーの表でもそろえる(ゲシュタルト: 類似)。ステージ名がいちばん広く・大きく */
+table.stl { table-layout: fixed; }
+table.stl td { vertical-align: middle; }
+table.stl .name a { font-size: 16px; }
+table.stl .name .ja { display: block; font-size: 12px; color: var(--text-secondary); line-height: 1.3; }
+table.stl .car { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.none { padding: 24px 0; }
+</style>
+
+</head>
+<body>
+<header class="top"><div class="in">
+  <a class="brand" href="/">WRC タイム記録</a>
+  <nav>
+    <a href="/" >走行一覧</a>
+    <a href="/stages" class="on">ステージ別(グラフ)</a>
+    <a href="/insights" >練習の分析</a>
+    <a href="/cars" >車種</a>
+  </nav>
+</div></header>
+<main>
+
+<h1>ステージ別</h1>
+<p class="sub">走ったことのあるステージをラリーごとに並べています。ステージを選ぶと、推移・区間分析・安定性などのグラフを見られます。</p>
+
+
+
+<div class="finder">
+  <input id="q" type="search" value="" placeholder="ステージを探す(例: Kudarisawa、下り沢、Rouske、日本)"
+         autocomplete="off" autofocus aria-label="名前で探す">
+  <span class="count muted" id="count"></span>
+</div>
+
+
+
+<nav class="jump" id="jump">
+  <a class="pill" href="#r1" data-r="r1" title="Central Europe Rally"><b>チェコ/オーストリア/ドイツ</b><span class="muted">Central Europe Rally</span><span class="muted">1</span></a><a class="pill" href="#r2" data-r="r2" title="Fanatec Rally Oceania"><b>ニュージーランド</b><span class="muted">Fanatec Rally Oceania</span><span class="muted">1</span></a><a class="pill" href="#r3" data-r="r3" title="Forum8 Rally Japan"><b>日本</b><span class="muted">Forum8 Rally Japan</span><span class="muted">1</span></a><a class="pill" href="#r4" data-r="r4" title="Orlen 80th Rally Poland"><b>ポーランド</b><span class="muted">Orlen 80th Rally Poland</span><span class="muted">1</span></a><a class="pill" href="#r5" data-r="r5" title="Rally Estonia"><b>エストニア</b><span class="muted">Rally Estonia</span><span class="muted">1</span></a><a class="pill" href="#r6" data-r="r6" title="Rally Scandia"><b>ノルウェー</b><span class="muted">Rally Scandia</span><span class="muted">1</span></a><a class="pill" href="#r7" data-r="r7" title="Rallye Monte Carlo"><b>モナコ/フランス</b><span class="muted">Rallye Monte Carlo</span><span class="muted">3</span></a>
+</nav>
+
+
+
+<section class="rally" id="r1">
+<h2><span class="country">チェコ/オーストリア/ドイツ</span><span>Central Europe Rally</span>
+  <span class="meta">1 ステージ ・ 1 回 ・ 合計 21分</span></h2>
+<div class="card">
+<table class="stl">
+  <colgroup><col><col style="width:90px"><col style="width:52px"><col style="width:96px"><col style="width:104px"><col style="width:190px"><col style="width:104px"></colgroup>
+  <thead><tr><th>ステージ</th><th class="num">距離</th><th class="num">走行</th><th class="num">合計時間</th><th class="num">自己ベスト</th><th>ベストの車</th><th>最後に走った日</th></tr></thead>
+  <tbody>
+  
+    <tr class="link" data-q="rouske ロウスケー central europe rally チェコ/オーストリア/トイツ" data-href="/stage/Rousk%C3%A9" onclick="location.href=this.dataset.href">
+      <td class="name"><a class="stage-link" href="/stage/Rousk%C3%A9">Rouské</a>
+          <span class="ja">ロウスケー</span></td>
+      <td class="num muted">32.36 km</td>
+      <td class="num">1</td>
+      <td class="num muted">21分</td>
+      <td class="num"><strong>20:34.008</strong></td>
+      <td class="small muted"><span class="car" title="Toyota GR Yaris Rally1 HYBRID &#39;24">Toyota GR Yaris Rally1 HYBRID &#39;24</span></td>
+      <td class="small muted nowrap">2026-12-10</td>
+    </tr>
+  
+  </tbody>
+</table>
+</div>
+</section>
+
+<section class="rally" id="r2">
+<h2><span class="country">ニュージーランド</span><span>Fanatec Rally Oceania</span>
+  <span class="meta">1 ステージ ・ 2 回 ・ 合計 6分</span></h2>
+<div class="card">
+<table class="stl">
+  <colgroup><col><col style="width:90px"><col style="width:52px"><col style="width:96px"><col style="width:104px"><col style="width:190px"><col style="width:104px"></colgroup>
+  <thead><tr><th>ステージ</th><th class="num">距離</th><th class="num">走行</th><th class="num">合計時間</th><th class="num">自己ベスト</th><th>ベストの車</th><th>最後に走った日</th></tr></thead>
+  <tbody>
+  
+    <tr class="link" data-q="orewa オレワ fanatec rally oceania ニューシーラント" data-href="/stage/Orewa" onclick="location.href=this.dataset.href">
+      <td class="name"><a class="stage-link" href="/stage/Orewa">Orewa</a>
+          <span class="ja">オレワ</span></td>
+      <td class="num muted">9.23 km</td>
+      <td class="num">2</td>
+      <td class="num muted">6分</td>
+      <td class="num"><strong>05:53.377</strong></td>
+      <td class="small muted"><span class="car" title="SUBARU WRX STI NR4">SUBARU WRX STI NR4</span></td>
+      <td class="small muted nowrap">2026-12-12</td>
+    </tr>
+  
+  </tbody>
+</table>
+</div>
+</section>
+
+<section class="rally" id="r3">
+<h2><span class="country">日本</span><span>Forum8 Rally Japan</span>
+  <span class="meta">1 ステージ ・ 7 回 ・ 合計 48分</span></h2>
+<div class="card">
+<table class="stl">
+  <colgroup><col><col style="width:90px"><col style="width:52px"><col style="width:96px"><col style="width:104px"><col style="width:190px"><col style="width:104px"></colgroup>
+  <thead><tr><th>ステージ</th><th class="num">距離</th><th class="num">走行</th><th class="num">合計時間</th><th class="num">自己ベスト</th><th>ベストの車</th><th>最後に走った日</th></tr></thead>
+  <tbody>
+  
+    <tr class="link" data-q="lake mikawa 三河湖 forum8 rally japan 日本" data-href="/stage/Lake%20Mikawa" onclick="location.href=this.dataset.href">
+      <td class="name"><a class="stage-link" href="/stage/Lake%20Mikawa">Lake Mikawa</a>
+          <span class="ja">三河湖</span></td>
+      <td class="num muted">19.89 km</td>
+      <td class="num">7</td>
+      <td class="num muted">48分</td>
+      <td class="num"><strong>05:25.864</strong></td>
+      <td class="small muted"><span class="car" title="Toyota GR Yaris Rally1 HYBRID &#39;24">Toyota GR Yaris Rally1 HYBRID &#39;24</span></td>
+      <td class="small muted nowrap">2026-12-12</td>
+    </tr>
+  
+  </tbody>
+</table>
+</div>
+</section>
+
+<section class="rally" id="r4">
+<h2><span class="country">ポーランド</span><span>Orlen 80th Rally Poland</span>
+  <span class="meta">1 ステージ ・ 1 回 ・ 合計 6分</span></h2>
+<div class="card">
+<table class="stl">
+  <colgroup><col><col style="width:90px"><col style="width:52px"><col style="width:96px"><col style="width:104px"><col style="width:190px"><col style="width:104px"></colgroup>
+  <thead><tr><th>ステージ</th><th class="num">距離</th><th class="num">走行</th><th class="num">合計時間</th><th class="num">自己ベスト</th><th>ベストの車</th><th>最後に走った日</th></tr></thead>
+  <tbody>
+  
+    <tr class="link" data-q="mikolajki ミコワイキ orlen 80th rally poland ホーラント" data-href="/stage/Mikolajki" onclick="location.href=this.dataset.href">
+      <td class="name"><a class="stage-link" href="/stage/Mikolajki">Mikolajki</a>
+          <span class="ja">ミコワイキ</span></td>
+      <td class="num muted">9.40 km</td>
+      <td class="num">1</td>
+      <td class="num muted">6分</td>
+      <td class="num"><strong>06:07.284</strong></td>
+      <td class="small muted"><span class="car" title="Ford Fiesta MK8 Rally4">Ford Fiesta MK8 Rally4</span></td>
+      <td class="small muted nowrap">2026-12-10</td>
+    </tr>
+  
+  </tbody>
+</table>
+</div>
+</section>
+
+<section class="rally" id="r5">
+<h2><span class="country">エストニア</span><span>Rally Estonia</span>
+  <span class="meta">1 ステージ ・ 15 回 ・ 合計 54分</span></h2>
+<div class="card">
+<table class="stl">
+  <colgroup><col><col style="width:90px"><col style="width:52px"><col style="width:96px"><col style="width:104px"><col style="width:190px"><col style="width:104px"></colgroup>
+  <thead><tr><th>ステージ</th><th class="num">距離</th><th class="num">走行</th><th class="num">合計時間</th><th class="num">自己ベスト</th><th>ベストの車</th><th>最後に走った日</th></tr></thead>
+  <tbody>
+  
+    <tr class="link" data-q="vellavere ウェッラウェレ rally estonia エストニア" data-href="/stage/Vellavere" onclick="location.href=this.dataset.href">
+      <td class="name"><a class="stage-link" href="/stage/Vellavere">Vellavere</a>
+          <span class="ja">ヴェッラヴェレ</span></td>
+      <td class="num muted">5.63 km</td>
+      <td class="num">15</td>
+      <td class="num muted">54分</td>
+      <td class="num"><strong>03:33.071</strong></td>
+      <td class="small muted"><span class="car" title="SUBARU WRX STI NR4">SUBARU WRX STI NR4</span></td>
+      <td class="small muted nowrap">2026-12-12</td>
+    </tr>
+  
+  </tbody>
+</table>
+</div>
+</section>
+
+<section class="rally" id="r6">
+<h2><span class="country">ノルウェー</span><span>Rally Scandia</span>
+  <span class="meta">1 ステージ ・ 1 回 ・ 合計 5分</span></h2>
+<div class="card">
+<table class="stl">
+  <colgroup><col><col style="width:90px"><col style="width:52px"><col style="width:96px"><col style="width:104px"><col style="width:190px"><col style="width:104px"></colgroup>
+  <thead><tr><th>ステージ</th><th class="num">距離</th><th class="num">走行</th><th class="num">合計時間</th><th class="num">自己ベスト</th><th>ベストの車</th><th>最後に走った日</th></tr></thead>
+  <tbody>
+  
+    <tr class="link" data-q="bergsoytjonn ヘルクソイシェン rally scandia ノルウェー" data-href="/stage/Bergs%C3%B8ytj%C3%B8nn" onclick="location.href=this.dataset.href">
+      <td class="name"><a class="stage-link" href="/stage/Bergs%C3%B8ytj%C3%B8nn">Bergsøytjønn</a>
+          <span class="ja">ベルグソイシェン</span></td>
+      <td class="num muted">7.29 km</td>
+      <td class="num">1</td>
+      <td class="num muted">5分</td>
+      <td class="num"><strong>05:25.566</strong></td>
+      <td class="small muted"><span class="car" title="SUBARU WRX STI NR4">SUBARU WRX STI NR4</span></td>
+      <td class="small muted nowrap">2026-12-09</td>
+    </tr>
+  
+  </tbody>
+</table>
+</div>
+</section>
+
+<section class="rally" id="r7">
+<h2><span class="country">モナコ/フランス</span><span>Rallye Monte Carlo</span>
+  <span class="meta">3 ステージ ・ 3 回 ・ 合計 28分</span></h2>
+<div class="card">
+<table class="stl">
+  <colgroup><col><col style="width:90px"><col style="width:52px"><col style="width:96px"><col style="width:104px"><col style="width:190px"><col style="width:104px"></colgroup>
+  <thead><tr><th>ステージ</th><th class="num">距離</th><th class="num">走行</th><th class="num">合計時間</th><th class="num">自己ベスト</th><th>ベストの車</th><th>最後に走った日</th></tr></thead>
+  <tbody>
+  
+    <tr class="link" data-q="la bollene-vesubie - col de turini ラ・ホレーヌ・ウェシュヒー - チュリニ峠 rallye monte carlo モナコ/フランス" data-href="/stage/La%20Boll%C3%A8ne-V%C3%A9subie%20-%20Col%20de%20Turini" onclick="location.href=this.dataset.href">
+      <td class="name"><a class="stage-link" href="/stage/La%20Boll%C3%A8ne-V%C3%A9subie%20-%20Col%20de%20Turini">La Bollène-Vésubie - Col de Turini</a>
+          <span class="ja">ラ・ボレーヌ・ヴェジュビー - チュリニ峠</span></td>
+      <td class="num muted">9.21 km</td>
+      <td class="num">1</td>
+      <td class="num muted">10分</td>
+      <td class="num"><strong>09:50.511</strong></td>
+      <td class="small muted"><span class="car" title="SUBARU Impreza 1995">SUBARU Impreza 1995</span></td>
+      <td class="small muted nowrap">2026-12-10</td>
+    </tr>
+  
+    <tr class="link" data-q="la mairis ラ・マイリス rallye monte carlo モナコ/フランス" data-href="/stage/La%20Ma%C3%AFris" onclick="location.href=this.dataset.href">
+      <td class="name"><a class="stage-link" href="/stage/La%20Ma%C3%AFris">La Maïris</a>
+          <span class="ja">ラ・マイリス</span></td>
+      <td class="num muted">9.30 km</td>
+      <td class="num">1</td>
+      <td class="num muted">5分</td>
+      <td class="num"><strong>04:31.369</strong></td>
+      <td class="small muted"><span class="car" title="SUBARU Impreza 1995">SUBARU Impreza 1995</span></td>
+      <td class="small muted nowrap">2026-12-10</td>
+    </tr>
+  
+    <tr class="link" data-q="peira cava - la bollene-vesubie ヘイラ・カウァ - ラ・ホレーヌ・ウェシュヒー rallye monte carlo モナコ/フランス" data-href="/stage/Pe%C3%AFra%20Cava%20-%20La%20Boll%C3%A8ne-V%C3%A9subie" onclick="location.href=this.dataset.href">
+      <td class="name"><a class="stage-link" href="/stage/Pe%C3%AFra%20Cava%20-%20La%20Boll%C3%A8ne-V%C3%A9subie">Peïra Cava - La Bollène-Vésubie</a>
+          <span class="ja">ペイラ・カヴァ - ラ・ボレーヌ・ヴェジュビー</span></td>
+      <td class="num muted">18.18 km</td>
+      <td class="num">1</td>
+      <td class="num muted">14分</td>
+      <td class="num"><strong>13:53.908</strong></td>
+      <td class="small muted"><span class="car" title="SUBARU Impreza 1995">SUBARU Impreza 1995</span></td>
+      <td class="small muted nowrap">2026-12-10</td>
+    </tr>
+  
+  </tbody>
+</table>
+</div>
+</section>
+
+<p class="none muted" id="none" hidden>当てはまるステージがありません。綴りの一部(例: 「rous」)や日本語名でも探せます。</p>
+
+<script>
+const q = document.getElementById("q");
+const total = document.querySelectorAll("tr[data-q]").length;
+function apply() {
+  const words = foldWords(q.value);
+  let shown = 0;
+  document.querySelectorAll("section.rally").forEach(sec => {
+    let n = 0;
+    sec.querySelectorAll("tr[data-q]").forEach(tr => {
+      const hit = words.every(w => tr.dataset.q.includes(w));
+      tr.hidden = !hit; if (hit) n++;
+    });
+    sec.hidden = n === 0;
+    const pill = document.querySelector(`.pill[data-r="${sec.id}"]`);
+    if (pill) pill.hidden = n === 0;
+    shown += n;
+  });
+  document.getElementById("count").textContent = words.length ? `${shown} / ${total} ステージ` : "";
+  document.getElementById("none").hidden = shown > 0;
+  if (words.length) history.replaceState(null, "", "?q=" + encodeURIComponent(q.value)); else history.replaceState(null, "", location.pathname);
+}
+q.addEventListener("input", apply);
+// 戻ってきたときに、前の絞り込みを残す
+const init = new URLSearchParams(location.search).get("q");
+if (init) { q.value = init; apply(); }
+// Esc で消す
+q.addEventListener("keydown", e => { if (e.key === "Escape") { q.value = ""; apply(); } });
+// 1 件に絞れたら Enter でそのステージへ
+q.addEventListener("keydown", e => {
+  if (e.key !== "Enter" || e.isComposing) return;   // 日本語入力の変換確定の Enter では動かない
+  const rows = [...document.querySelectorAll("tr[data-q]")].filter(tr => !tr.hidden);
+  if (rows.length === 1) location.href = rows[0].querySelector("a").href;
+});
+</script>
+
+</main>
+</body>
+</html>

@@ -1,0 +1,386 @@
+{% extends "base.html" %}
+{% from "_chart.html" import chart_styles, verdict, chart_script %}
+{% block title %}{{ stage }}{% endblock %}
+{% block head %}
+<style>
+{{ chart_styles() }}
+h3 { font-size: 15px; margin: 24px 0 8px; }
+ol.pacenotes { list-style: none; margin: 0; padding: 0; columns: 4 220px; column-gap: 24px; column-rule: 1px solid var(--line); }
+ol.pacenotes li { display: flex; gap: 10px; padding: 2px 0; break-inside: avoid; font-size: 13px; }
+ol.pacenotes .km { font-family: var(--mono); color: var(--text-secondary); min-width: 3.6em; text-align: right; font-variant-numeric: tabular-nums; }
+ol.pacenotes .pn { font-family: var(--mono); }
+.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin: 24px 0 12px; overflow-x: auto; }
+.tabs button { border: none; border-radius: 6px 6px 0 0; background: none; padding: 10px 16px; font-weight: 600;
+               color: var(--text-secondary); cursor: pointer; white-space: nowrap; }
+.tabs button:hover { color: var(--text-primary); background: var(--surface-2); }
+.tabs button[aria-selected="true"] { color: var(--text-primary); box-shadow: inset 0 -3px 0 var(--accent); }
+.car-pick { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+.car-pick[hidden] { display: none; }
+/* 全走行: 日時とタイムを固定して、区間の列だけ横にスクロール(ヒートマップと同じ作り) */
+.runs-wrap { overflow-x: auto; }
+table.allruns th, table.allruns td { white-space: nowrap; }
+table.allruns .sticky { position: sticky; background: var(--surface-1); z-index: 1; }
+table.allruns tr.link:hover .sticky { background: var(--surface-2); }
+table.allruns .c1 { left: 0; min-width: 130px; }
+table.allruns .c2 { left: 130px; min-width: 96px; box-shadow: 1px 0 0 var(--line); }
+table.allruns td.c2 { font-family: var(--mono); font-weight: 700; }
+table.allruns tr.pb td { font-weight: 700; color: var(--text-primary); }
+table.allruns tr.pb td.c1 { box-shadow: inset 3px 0 0 var(--accent); }
+.pill { padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; text-decoration: none; font-size: 13px; background: var(--surface-1); }
+.pill.on { border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+/* ヒートマップ(HTML の表)。左の 3 列は固定して、区間が多いときは横にスクロール */
+.heat-wrap { overflow-x: auto; }
+table.heat { width: auto; border-collapse: separate; border-spacing: 2px; font-variant-numeric: tabular-nums; }
+table.heat th, table.heat td { border: none; padding: 4px 8px; white-space: nowrap; }
+table.heat th { font-size: 12px; }
+table.heat td.cell { min-width: 44px; text-align: center; font-family: var(--mono); font-size: 12px; border-radius: 4px; color: #191919; cursor: pointer; }
+table.heat td.cell.dark { color: #ffffff; }
+table.heat .sticky { position: sticky; background: var(--surface-1); z-index: 1; }
+/* 固定列は幅を決め打ちにする(中身で幅が変わると、固定の位置がずれ、余白も生まれる) */
+table.heat .c1 { left: 0; width: 40px; min-width: 40px; text-align: center; }
+table.heat .c2 { left: 42px; width: 92px; min-width: 92px; text-align: left; }
+table.heat .c3 { left: 136px; width: 84px; min-width: 84px; text-align: right; }
+table.heat th.col { text-align: center; }
+table.heat td.c2, table.heat td.c3 { font-family: var(--mono); font-size: 12px; color: var(--text-secondary); }
+table.heat tr.pb td.c1, table.heat tr.pb td.c2, table.heat tr.pb td.c3 { color: var(--text-primary); font-weight: 700; }
+/* 固定列の右に背景をはみ出させ、セルの間の隙間(border-spacing の 2px)から後ろの色が透けないようにする。
+   はみ出しを隙間より広くすると、スクロールしていないときに S1 の左端を隠してしまう */
+table.heat .c1, table.heat .c2, table.heat .c3 { box-shadow: 2px 0 0 var(--surface-1); }
+table.heat tfoot th.c1 { min-width: 220px; box-shadow: 2px 0 0 var(--surface-1); }
+table.heat tr.pb td.c1 { box-shadow: inset 3px 0 0 var(--accent), 2px 0 0 var(--surface-1); }
+.pb-key { display: inline-block; width: 3px; height: 12px; background: var(--accent); margin-right: 6px; vertical-align: -1px; }
+table.heat tfoot th, table.heat tfoot th.c1 { text-align: left; width: auto; }
+table.heat tr.median th, table.heat tr.median td { padding-top: 8px; }
+table.heat tr.median td.cell { font-weight: 700; outline: 2px solid var(--text-primary); outline-offset: -2px; }
+table.heat tr.bestrow td { font-family: var(--mono); font-size: 11px; color: var(--text-secondary); text-align: center; }
+</style>
+{% endblock %}
+{% block body %}
+{# ひとこと総評: タブを開いて最初に読む 1〜2 文(ビジュアル・アンカー)。数字と回数を添え、決めつけない #}
+{# 1 行目に太字の結論、その下に 1 行 1 つのことを最大 2 行。根拠の数値は行に触れると出る(段階的開示) #}
+
+
+<p class="small muted"><a href="{{ url_for('stages_page') }}">{{ t("stage-back") }}</a> {{ t("sep-dot") }} <a href="{{ url_for('index', stage=stage) }}">{{ t("stage-filter-runs") }}</a></p>
+<h1>{{ stage }} {% if info.stage_ja and lang == "ja" %}<span class="muted" style="font-weight:400">{{ info.stage_ja }}</span>{% endif %}</h1>
+<p class="sub">{{ info.rally or "" }}{% if info.country %} {{ t("sep-dot") }} {{ info.country }}{% endif %}
+  {% if info.distance_km %} {{ t("sep-dot") }} {{ info.distance_km }} km{% endif %}
+  {% if info.surface %} {{ t("sep-dot") }} {{ info.surface }}{% endif %}</p>
+
+{# 最初に見るのは「今の自己ベスト」と「あとどれだけ縮められるか」(ビジュアル・アンカー、目標勾配) #}
+{% set top = cars[0] %}
+<div class="tiles">
+  <div class="tile accent"><div class="label">{{ t("stage-pb-label", car=top.car) }}</div><div class="value">{% if top.best is not none %}{{ top.best|laptime }}{% else %}<span class="muted" style="font-size:20px">{{ t("stage-no-finish") }}</span>{% endif %}</div>
+    {% set n_ret = runs|selectattr("retired")|list|length %}
+    <div class="note">{{ t("stage-runs-note", n=runs|length) }}{% if n_ret %}{{ t("stage-retired-part", n=n_ret) }}{% endif %} {{ t("sep-dot") }} {{ t("stage-total-label") }} {{ stage_total|duration }}{% if n_ret %}{{ t("stage-excl-retired") }}{% endif %}</div></div>
+  {% if top.potential %}
+  <div class="tile"><div class="label">{{ t("stage-potential-label") }}</div><div class="value">{{ top.potential|laptime }}</div>
+    <div class="note">{% if top.room and top.room > 0.0005 %}{{ t("stage-room-pre") }} <strong>{{ top.room|delta|replace("+", "") }} {{ t("stage-sec") }}</strong> {{ t("stage-room-post") }}{% else %}{{ t("stage-all-pb") }}{% endif %}</div></div>
+  {% endif %}
+  {% if top.last is not none %}
+  <div class="tile"><div class="label">{{ t("stage-last-label") }}</div><div class="value">{{ top.last|laptime }}</div>
+    <div class="note">{{ t("stage-gap-to-pb") }} {{ (top.last - top.best)|delta }}</div></div>
+  {% endif %}
+</div>
+
+{% if cars|length > 1 %}
+<div class="card">
+  <table>
+    <thead><tr><th>{{ t("stage-th-car") }}</th><th>{{ t("stage-th-class") }}</th><th class="num">{{ t("stage-th-runs") }}</th><th class="num">{{ t("stage-th-pb") }}</th><th class="num">{{ t("stage-th-sum") }}</th><th class="num">{{ t("stage-th-room") }}</th><th class="num">{{ t("stage-th-latest") }}</th></tr></thead>
+    <tbody>
+    {% for c in cars %}
+      <tr class="link" data-href="{{ url_for('run_page', run_id=c.best_id) }}" onclick="location.href=this.dataset.href">
+        <td>{{ c.car }}</td><td class="small">{{ c.car_class or "" }}</td>
+        <td class="num">{{ c.count }}</td>
+        <td class="num"><strong>{{ c.best|laptime }}</strong></td>
+        <td class="num muted">{{ c.potential|laptime }}</td>
+        <td class="num">{% if c.room and c.room > 0.0005 %}{{ c.room|delta|replace("+", "") }} {{ t("stage-sec") }}{% else %}<span class="muted">—</span>{% endif %}</td>
+        <td class="num muted">{{ c.last|laptime }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+{# ---- 分析のタブ(段階的開示: 一度に全部のグラフを並べず、見たい角度だけを開く) ---- #}
+<div class="tabs" role="tablist">
+  <button role="tab" data-tab="trend">{{ t("stage-tab-trend") }}</button>
+  <button role="tab" data-tab="sections">{{ t("stage-tab-sections") }}</button>
+  <button role="tab" data-tab="consistency">{{ t("stage-tab-consistency") }}</button>
+  <button role="tab" data-tab="conditions">{{ t("stage-tab-conditions") }}</button>
+  <button role="tab" data-tab="runs">{{ t("stage-tab-runs") }}</button>
+  {% if pacenotes %}<button role="tab" data-tab="pacenotes">{{ t("stage-tab-pacenotes") }}</button>{% endif %}
+</div>
+
+{% if a.cars|length > 1 %}
+<div class="car-pick" data-for="sections consistency conditions runs">
+  <span class="small muted">{{ t("stage-pick-car") }}</span>
+  {% for c in a.cars %}<a class="pill {% if c == a.car %}on{% endif %}" href="{{ url_for('stage_page', stage=stage, car=c) }}" data-keep-hash>{{ c }}</a>{% endfor %}
+</div>
+{% endif %}
+
+<section class="panel" id="tab-trend" role="tabpanel">
+{{ verdict(a.verdict.trend) }}
+{% for title, caption, chart in charts %}
+<h3>{{ title }}</h3>
+<div class="card pad chart">
+{% if chart %}
+  <div class="small muted">{{ caption }}{{ t("stage-chart-note") }}</div>
+  <div class="chart-wrap">
+  <svg viewBox="0 0 {{ chart.w }} {{ chart.h }}" role="img" aria-label="{{ t("stage-chart-aria", stage=stage, title=title) }}">
+    {% for t in chart.ticks %}
+      <line class="gridline" x1="{{ chart.left }}" x2="{{ chart.right }}" y1="{{ t.y }}" y2="{{ t.y }}"/>
+      <text class="tick" x="{{ chart.left - 8 }}" y="{{ t.text_y }}" text-anchor="end">{{ t.label }}</text>
+    {% endfor %}
+    <line class="axis" x1="{{ chart.left }}" x2="{{ chart.right }}" y1="{{ chart.bottom }}" y2="{{ chart.bottom }}"/>
+    {% for t in chart.xticks %}
+      <text class="tick" x="{{ t.x }}" y="{{ chart.bottom + 18 }}" text-anchor="middle">{{ t.label }}</text>
+    {% endfor %}
+    {% for s in chart.series %}
+      <path class="series" d="{{ s.path }}" style="stroke: var(--series-{{ s.slot }})"/>
+      {% for p in s.points %}
+        <g>
+          <circle class="hit" cx="{{ p.x }}" cy="{{ p.y }}" r="14"
+                  data-value="{{ p.value }}" data-car="{{ p.car }}" data-at="{{ p.taken_at|when }}" data-n="{{ p.n }}"
+                  data-pen="{{ p.penalty }}" data-href="{{ url_for('run_page', run_id=p.id) }}" onclick="location.href=this.dataset.href"/>
+          <circle class="dot" cx="{{ p.x }}" cy="{{ p.y }}" r="5" style="fill: var(--series-{{ s.slot }})"/>
+          {% if p.best %}
+          <circle cx="{{ p.x }}" cy="{{ p.y }}" r="9" fill="none" style="stroke: var(--series-{{ s.slot }})" stroke-width="2" pointer-events="none"/>
+          <text class="tick" x="{{ p.x }}" y="{{ p.text_y }}" text-anchor="middle" style="font-weight:700; fill: var(--text-primary)" pointer-events="none">{{ t("stage-best-mark") }}</text>
+          {% endif %}
+        </g>
+      {% endfor %}
+    {% endfor %}
+  </svg>
+  <div class="tip"></div>
+  </div>
+  {% if chart.series|length > 1 %}
+  <div class="legend">{% for s in chart.series %}<span><i style="background: var(--series-{{ s.slot }})"></i>{{ s.car }}</span>{% endfor %}</div>
+  {% endif %}
+{% elif runs|length < 2 %}
+  <div class="empty">{{ t("stage-chart-need-2") }}</div>
+{% else %}
+  <div class="empty">{{ t("stage-no-distance") }}</div>
+{% endif %}
+</div>
+{% endfor %}
+
+<h3>{{ t("stage-pb-heading") }}</h3>
+<div class="card pad chart">
+{% if a.pb_history %}
+  <div class="small muted">{{ t("stage-pb-hist", car=a.car, n=a.pb_history.updates) }}</div>
+  <div class="chart-wrap">{{ a.pb_history.svg|safe }}<div class="tip"></div></div>
+{% else %}<div class="empty">{{ t("stage-pb-need-2") }}</div>{% endif %}
+</div>
+</section>
+
+<section class="panel" id="tab-sections" role="tabpanel" hidden>
+{% if no_pacenotes %}<p class="small muted" data-tauri-only>{{ t("stage-no-pacenotes") }} <a href="{{ url_for('import_page') }}">{{ t("base-nav-import") }}</a></p>{% endif %}
+{% if a.n_complete < 2 %}
+  <div class="card pad"><div class="empty">{{ t("stage-sections-need", n=a.n_complete) }}<br>{{ t("stage-sections-shoot") }}</div></div>
+{% else %}
+{{ verdict(a.verdict.sections) }}
+<p class="small muted">{{ t("stage-sections-basis", n=a.n_complete, car=a.car) }}</p>
+
+{# デルタ・伸びしろ・区間ロスを同じ距離の軸にそろえて縦に積み、コーナーの帯は一番下に 1 本だけ置く。
+   区切り線が全段を貫くので、「どの区間で差がつき、そこに何があるか」を 1 画面で見比べられる(ゲシュタルト: 連続性・近接) #}
+{% set cp = a.compare %}
+<h3>{{ t("stage-compare-heading") }}</h3>
+<div class="card pad chart">
+  <div class="chart-wrap">{{ cp.svg|safe }}<div class="tip"></div></div>
+  <div class="legend">
+    <span><i style="background: var(--series-1)"></i>{{ t("stage-legend-latest", n=cp.latest.n) }}</span>
+    <span><i style="background: var(--text-secondary); opacity: .5"></i>{{ t("stage-legend-before", n=cp.n_lines - 1) }}</span>
+    <span><i style="background: repeating-linear-gradient(90deg, var(--series-8) 0 5px, transparent 5px 9px)"></i>{{ t("stage-legend-ideal", time=cp.ideal|laptime) }}</span>
+    <span><i style="background: var(--series-2)"></i>{{ t("stage-legend-room", n=cp.top|length, total="%.1f"|format(cp.total)) }}</span>
+  </div>
+  <div class="legend">{% for color, label in cp.heat_legend %}<span><i class="sw" style="background: {{ color }}"></i>{{ label }}</span>{% endfor %}</div>
+  <div class="small muted" style="margin-top:6px">{% if cp.with_notes %}{{ t("stage-compare-a-notes") }}{% else %}{{ t("stage-compare-a") }}{% endif %}
+    {% if cp.with_notes %}{{ t("stage-compare-axis-notes") }}{% else %}{{ t("stage-compare-axis-plain") }}{% endif %}
+    {% if cp.with_notes %}{{ t("stage-compare-c-notes") }}{% else %}{{ t("stage-compare-c") }}{% endif %}</div>
+</div>
+
+<h3>{{ t("stage-heat-heading") }}</h3>
+<div class="card pad chart">
+  <div class="small muted">{{ t("stage-heat-1", shown=a.heat.shown, total=a.heat.total) }}
+    {{ t("stage-heat-2") }}<br>
+    <span class="pb-key"></span>{{ t("stage-heat-3") }}</div>
+  <div class="chart-wrap heat-wrap">
+    <table class="heat">
+      <thead><tr><th class="sticky c1">{{ t("stage-heat-th-run") }}</th><th class="sticky c2">{{ t("stage-heat-th-date") }}</th><th class="sticky c3">{{ t("stage-heat-th-time") }}</th>
+        {% for k in a.heat.cols %}<th class="col">S{{ k }}</th>{% endfor %}</tr></thead>
+      <tbody>
+      {% for r in a.heat.rows %}
+        <tr {% if r.pb %}class="pb"{% endif %}>
+          <td class="sticky c1"{% if r.pb %} title="{{ t("stage-pb-title") }}"{% endif %}><a href="{{ r.href }}">{{ r.n }}</a></td>
+          <td class="sticky c2">{{ r.date }}</td>
+          <td class="sticky c3">{{ r.time }}</td>
+          {% for c in r.cells %}<td class="cell hit {% if c.dark %}dark{% endif %}" style="background: {{ c.bg }}" data-tip="{{ c.tip }}" data-href="{{ c.href }}">{{ c.txt }}</td>{% endfor %}
+        </tr>
+      {% endfor %}
+      </tbody>
+      <tfoot>
+        <tr class="median"><th class="sticky c1" colspan="3">{{ t("stage-heat-median") }}</th>
+          {% for c in a.heat.medians %}<td class="cell hit {% if c.dark %}dark{% endif %}" style="background: {{ c.bg }}" data-tip="{{ c.tip }}">{{ c.txt }}</td>{% endfor %}</tr>
+        <tr class="bestrow"><th class="sticky c1" colspan="3">{{ t("stage-heat-best") }}</th>
+          {% for t in a.heat.best %}<td class="num">{{ t[1:] }}</td>{% endfor %}</tr>
+      </tfoot>
+    </table>
+    <div class="tip"></div>
+  </div>
+  <div class="legend">{% for color, label in a.heat.legend %}<span><i class="sw" style="background: {{ color }}"></i>{{ label }}</span>{% endfor %}</div>
+  <div class="small muted" style="margin-top:4px">{{ t("stage-heat-bands") }}</div>
+</div>
+{% endif %}
+</section>
+
+<section class="panel" id="tab-consistency" role="tabpanel" hidden>
+{{ verdict(a.verdict.consistency) }}
+{% if a.stats %}
+<div class="tiles">
+  <div class="tile"><div class="label">{{ t("stage-runs-label") }}</div><div class="value">{{ a.stats.n }}</div><div class="note">{{ a.car }}</div></div>
+  <div class="tile"><div class="label">{{ t("stage-median-label") }}</div><div class="value">{{ a.stats.median|laptime }}</div>
+    <div class="note">{{ t("stage-gap-to-pb") }} {{ (a.stats.median - a.stats.best)|delta }}</div></div>
+  <div class="tile"><div class="label">{{ t("stage-spread-label") }}</div><div class="value">{{ "%.1f"|format(a.stats.iqr) }}<span class="small"> {{ t("stage-sec") }}</span></div>
+    <div class="note">{{ t("stage-stdev", value="%.1f"|format(a.stats.stdev)) }}</div></div>
+  <div class="tile"><div class="label">{{ t("stage-near-label") }}</div><div class="value">{{ "%.0f"|format(a.stats.near_rate * 100) }}<span class="small"> %</span></div>
+    <div class="note">{{ t("stage-near-note") }}</div></div>
+  <div class="tile"><div class="label">{{ t("stage-penalty-label") }}</div><div class="value">{{ "%.0f"|format(a.stats.penalty_rate * 100) }}<span class="small"> %</span></div>
+    <div class="note">{{ t("stage-penalty-total", time=a.stats.penalty_total|laptime) }}</div></div>
+</div>
+{% endif %}
+
+<h3>{{ t("stage-dist-heading") }}</h3>
+<div class="card pad chart">
+{% if a.hist %}
+  <div class="small muted">{{ t("stage-dist-note") }}</div>
+  <div class="chart-wrap">{{ a.hist.svg|safe }}<div class="tip"></div></div>
+{% else %}<div class="empty">{{ t("stage-need-3") }}</div>{% endif %}
+</div>
+
+<h3>{{ t("stage-box-heading") }}</h3>
+<div class="card pad chart">
+{% if a.box %}
+  <div class="small muted">{{ t("stage-box-note-1") }}
+    {{ t("stage-box-note-2") }} <strong>S{{ a.box.widest.n }}</strong>{{ t("stage-box-note-3") }}</div>
+  <div class="chart-wrap">{{ a.box.svg|safe }}<div class="tip"></div></div>
+{% else %}<div class="empty">{{ t("stage-box-need-4") }}</div>{% endif %}
+</div>
+</section>
+
+<section class="panel" id="tab-conditions" role="tabpanel" hidden>
+{{ verdict(a.verdict.conditions) }}
+{% for c in a.conditions %}
+<h3>{{ t("stage-cond-heading", name=c.name) }}</h3>
+<div class="card pad chart">
+  <div class="small muted">{{ t("stage-cond-note") }}{% for r in c.rows %}{{ r.group }}: {{ t("stage-cond-row", median=r.median|laptime, best=r.best|laptime, n=r.n) }}{% if not loop.last %} / {% endif %}{% endfor %}</div>
+  <div class="chart-wrap">{{ c.svg|safe }}<div class="tip"></div></div>
+</div>
+{% else %}
+<div class="card pad"><div class="empty">{{ t("stage-cond-none") }}<br>
+  {{ t("stage-cond-none-note") }}</div></div>
+{% endfor %}
+</section>
+
+<section class="panel" id="tab-runs" role="tabpanel" hidden>
+{# 選んだ車の走行だけ(ほかのタブと同じ)。車名の列が要らなくなり、表が短くなる #}
+{% set car_runs = runs|selectattr("car", "equalto", a.car)|list %}
+<p class="small muted">{{ t("stage-runs-intro", car=a.car, n=car_runs|length) }}
+  <span class="pb-key"></span>{{ t("stage-runs-pb-key") }}</p>
+<div class="card runs-wrap">
+<table class="allruns">
+  <thead><tr><th class="sticky c1">{{ t("stage-th-when") }}</th><th class="sticky c2 num">{{ t("stage-th-time") }}</th><th class="num">{{ t("stage-th-penalty") }}</th><th class="num">{{ t("stage-th-pb-diff") }}</th>
+    <th class="num">{{ t("stage-th-speed") }}</th><th>{{ t("stage-th-weather") }}</th>
+    {% for i in range(1, n_splits + 1) %}<th class="num">S{{ i }}</th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for r in car_runs %}
+    {% if loop.index == 21 %}</tbody><tbody id="more-runs" hidden>{% endif %}
+    {% set d = r.delta %}
+    {% set is_pb = d is not none and d < 0.0005 and car_runs|length > 1 %}
+    <tr class="link {% if is_pb %}pb{% endif %}" data-href="{{ url_for('run_page', run_id=r.id) }}" onclick="location.href=this.dataset.href">
+      <td class="sticky c1 small">{{ r.taken_at|when }}</td>
+      <td class="sticky c2 num">{% if r.retired %}<span class="badge" title="{{ t("stage-retired-title", time=r.time) }}">{{ t("run-retired") }}</span>{% else %}{{ r.time }}{% endif %}</td>
+      <td class="num">{% if r.penalty in (none, '', '00:00.000') %}<span class="muted">—</span>{% else %}{{ r.penalty }}{% endif %}</td>
+      <td class="num">{% if is_pb or r.retired %}<span class="muted">—</span>{% else %}{{ d|delta }}{% endif %}</td>
+      <td class="num small">{{ r.avg_kmh|kmh }}</td>
+      <td class="small muted">{{ r.weather or "" }}</td>
+      {% for i in range(1, n_splits + 1) %}{% set v = r.splits[i - 1] %}<td class="num small muted">{{ v[1:] if v and v.startswith("0") else (v or "") }}</td>{% endfor %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% if car_runs|length > 20 %}
+<p style="text-align:center; margin-top:14px">
+  <a class="btn" href="#runs" onclick="document.getElementById('more-runs').hidden = false; this.parentNode.remove(); return false;">{{ t("stage-more-runs", n=car_runs|length - 20) }}</a>
+</p>
+{% endif %}
+</section>
+
+{% if pacenotes %}
+<section class="panel" id="tab-pacenotes" role="tabpanel" hidden>
+{# 数百行あるので段組みにして、縦のスクロールを減らす。左の数字はスタートからの距離(km) #}
+{% if course and course.with_notes %}
+<div class="card pad chart" style="margin-bottom:12px">
+  <div class="small muted">{{ t("stage-pn-intro", n=course.n_hairpin) }}
+    {{ t("stage-pn-hazard-lead") }} {% for lbl, g, n in course.hazard_counts %}{% if n %}{% if g %}{{ g }} {% endif %}{{ lbl }} {{ n }}{% if not loop.last %}・{% endif %}{% endif %}{% endfor %}{{ t("stage-pn-hazard-end") }}
+    {{ t("stage-pn-fast") }}</div>
+  <div class="chart-wrap">{{ course.svg|safe }}<div class="tip"></div></div>
+</div>
+{% endif %}
+<p class="small muted">{{ t("stage-pn-count", n=pacenotes|length) }}</p>
+{# 記号の読み方。アプリの中だけに出す(Python 版には無いので data-tauri-only。比べるときは取り除く) #}
+<details class="card pad small" data-tauri-only style="margin-bottom:12px">
+  <summary>{{ t("stage-pn-key-summary") }}</summary>
+  <ul style="columns:16em; list-style:none; padding:0; margin:8px 0 0">
+    <li><code>L</code> / <code>R</code>: {{ t("stage-pn-key-lr") }}</li>
+    <li><code>L1</code>〜<code>L6</code>: {{ t("stage-pn-key-severity") }}</li>
+    <li><code>sq</code>: {{ t("stage-pn-key-sq") }}</li>
+    <li><code>hp</code> <code>aqt</code> <code>open</code>: {{ t("stage-pn-key-hp") }}</li>
+    <li><code>flt</code> <code>sl</code>: {{ t("stage-pn-key-flt") }}</li>
+    <li><code>chic</code> <code>donut</code>: {{ t("stage-pn-key-chic") }}</li>
+    <li><code>➝</code>: {{ t("stage-pn-key-into") }}</li>
+    <li><code>⊕</code>: {{ t("stage-pn-key-and") }}</li>
+    <li><code>jct</code>: {{ t("stage-pn-key-jct") }}</li>
+    <li><code>sdn</code>: {{ t("stage-pn-key-sdn") }}</li>
+    <li><code>early</code> <code>late</code>: {{ t("stage-pn-key-early") }}</li>
+    <li><code>&gt;</code> <code>&lt;</code>: {{ t("stage-pn-key-tight") }}</li>
+    <li><code>Cr</code>: {{ t("stage-pn-key-cr") }}</li>
+    <li><code>Jmp</code>: {{ t("stage-pn-key-jmp") }}</li>
+    <li><code>!</code>: {{ t("stage-pn-key-caution") }}</li>
+    <li><code>DC</code>: {{ t("stage-pn-key-dc") }}</li>
+    <li><code>kpIn</code> <code>kpOut</code>: {{ t("stage-pn-key-kp") }}</li>
+    <li><code>slw</code>: {{ t("stage-pn-key-slw") }}</li>
+    <li><code>shrt</code> <code>lg</code>: {{ t("stage-pn-key-shrt") }}</li>
+    <li><code>R3 50</code>: {{ t("stage-pn-key-dist") }}</li>
+  </ul>
+</details>
+<div class="card pad">
+<ol class="pacenotes">
+  {% for p in pacenotes %}<li><span class="km">{{ "%.2f"|format(p.km) }}</span><span class="pn">{{ p.note }}</span></li>{% endfor %}
+</ol>
+</div>
+</section>
+{% endif %}
+
+<script>
+(() => {
+  // タブ: URL の #tab-名 で開くタブを覚える(再読み込みや車の切り替え後も同じタブ)
+  const tabs = [...document.querySelectorAll(".tabs button")];
+  const pick = document.querySelector(".car-pick");
+  const show = name => {
+    if (!document.getElementById("tab-" + name)) name = "trend";
+    tabs.forEach(b => b.setAttribute("aria-selected", b.dataset.tab === name));
+    document.querySelectorAll(".panel").forEach(p => p.hidden = p.id !== "tab-" + name);
+    if (pick) pick.hidden = !pick.dataset.for.split(" ").includes(name);
+    history.replaceState(null, "", "#" + name);
+    document.querySelectorAll("[data-keep-hash]").forEach(a => a.hash = name);
+  };
+  tabs.forEach(b => b.addEventListener("click", () => show(b.dataset.tab)));
+  window.addEventListener("hashchange", () => show(location.hash.slice(1)));
+  show(location.hash.slice(1) || "trend");
+
+})();
+</script>
+{{ chart_script() }}
+{% endblock %}

@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Import — WRC time log</title>
+<style>
+:root {
+  color-scheme: light;
+  --surface-0: #f4f4f2;
+  --surface-1: #ffffff;
+  --surface-2: #f0f0ee;
+  --line: #e2e2df;
+  --grid: #ececea;
+  --text-primary: #191919;
+  --text-secondary: #666666;
+  --accent: #e8590c;          /* ゲーム画面のオレンジに寄せた強調色(グラフには使わない) */
+  --accent-ink: #b3440a;
+  --accent-fill: #b3440a;     /* 白文字を載せる塗り(白との比 5.6:1)。--accent だと 3.6:1 で足りない */
+  --on-accent: #ffffff;
+  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600;
+  --series-5: #ee7fac; --series-6: #008a17; --series-7: #6a4ce2; --series-8: #ec4647;
+  --mono: ui-monospace, "SFMono-Regular", "DejaVu Sans Mono", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --surface-0: #111111;
+    --surface-1: #191919;
+    --surface-2: #222222;
+    --line: #2f2f2f;
+    --grid: #2a2a2a;
+    --text-primary: #efefef;
+    --text-secondary: #9c9c9c;
+    --accent: #ff7a2f;
+    --accent-ink: #ff9a5c;
+    --accent-fill: #ff7a2f;
+    --on-accent: #191919;     /* 明るいオレンジには黒文字(6.8:1)。白だと 2.6:1 */
+    --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05;
+    --series-5: #e24d8b; --series-6: #0aac23; --series-7: #9887ef; --series-8: #eb6263;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--surface-0); color: var(--text-primary);
+       font: 15px/1.55 system-ui, "Noto Sans CJK JP", "Noto Sans JP", sans-serif; }
+a { color: inherit; }
+header.top { background: var(--surface-1); border-bottom: 1px solid var(--line); }
+header.top .in { max-width: 1200px; margin: 0 auto; padding: 12px 20px; display: flex; align-items: baseline; gap: 24px; }
+header.top .brand { font-weight: 700; text-decoration: none; letter-spacing: .02em; border-left: 4px solid var(--accent); padding-left: 10px; }
+header.top nav a { color: var(--text-secondary); text-decoration: none; margin-right: 16px; }
+header.top nav a:hover { color: var(--text-primary); }
+header.top nav a.on { color: var(--text-primary); font-weight: 600; box-shadow: inset 0 -2px 0 var(--accent); padding-bottom: 4px; }
+/* 操作できる要素だと見て分かるように(アフォーダンス) */
+a.stage-link { color: var(--accent-ink); font-weight: 600; text-decoration: none; }
+a.stage-link:hover { text-decoration: underline; }
+a.cta { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 6px; background: var(--accent-fill);
+        color: var(--on-accent); font-weight: 600; text-decoration: none; }
+a.cta:hover { filter: brightness(1.05); }
+a.btn { display: inline-block; padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; text-decoration: none;
+        background: var(--surface-1); }
+a.btn:hover { background: var(--surface-2); }
+/* 要約の数字(画面の最初の見どころ) */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 12px 0 20px; }
+.tile { background: var(--surface-1); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+.tile .label { font-size: 12px; color: var(--text-secondary); }
+.tile .value { font-family: var(--mono); font-size: 26px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.tile .value .unit { font-size: 14px; font-weight: 400; color: var(--text-secondary); margin: 0 10px 0 2px; }
+.tile .value .dur .unit { font-size: 12px; margin: 0 4px 0 1px; }
+.tile .note { font-size: 12px; color: var(--text-secondary); }
+.tile.accent { border-color: var(--accent); }
+a.tile { display: block; text-decoration: none; color: inherit; }
+a.tile:hover { background: var(--surface-2); }
+.filters select { max-width: 260px; }
+.nowrap { white-space: nowrap; }
+/* 走行一覧: 日付の見出し行と、1 行を短く保つための指定 */
+table.runs tr.dayhead th { background: var(--surface-2); color: var(--text-primary); font-size: 13px; padding: 6px 10px; }
+table.runs th, table.runs td { padding-left: 8px; padding-right: 8px; }
+table.runs td.stagecell { min-width: 180px; }
+table.runs .sub2 { display: block; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+table.runs .car { display: inline-block; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+main { max-width: 1200px; margin: 0 auto; padding: 20px; }
+h1 { font-size: 22px; margin: 4px 0 2px; }
+h2 { font-size: 16px; margin: 28px 0 10px; }
+.sub { color: var(--text-secondary); margin: 0 0 16px; }
+.card { background: var(--surface-1); border: 1px solid var(--line); border-radius: 8px; }
+.pad { padding: 16px; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 12px; font-weight: 600; color: var(--text-secondary); white-space: nowrap; }
+tbody tr:last-child td { border-bottom: none; }
+tbody tr.link { cursor: pointer; }
+tbody tr.link:hover { background: var(--surface-2); }
+td.num, th.num { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.muted { color: var(--text-secondary); }
+.small { font-size: 12px; }
+.badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 4px;
+         border: 1px solid var(--line); color: var(--text-secondary); white-space: nowrap; }
+.badge.best { border-color: var(--accent); color: var(--accent-ink); }
+.badge.stale { border-style: dashed; }
+.filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-bottom: 14px; }
+.filters label { display: flex; flex-direction: column; font-size: 12px; color: var(--text-secondary); gap: 2px; }
+select, textarea, button { font: inherit; color: inherit; background: var(--surface-1); border: 1px solid var(--line);
+         border-radius: 6px; padding: 6px 8px; }
+button { cursor: pointer; }
+button.primary { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-accent); font-weight: 600; }
+.grid { display: grid; gap: 16px; }
+.cols-2 { grid-template-columns: 1fr 1fr; }
+@media (max-width: 800px) { .cols-2 { grid-template-columns: 1fr; } }
+dl.kv { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; margin: 0; }
+dl.kv dt { color: var(--text-secondary); font-size: 13px; }
+dl.kv dd { margin: 0; }
+.hero { display: flex; gap: 28px; flex-wrap: wrap; align-items: end; }
+.hero .big { font-family: var(--mono); font-size: 40px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.hero .label { font-size: 12px; color: var(--text-secondary); }
+.shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.shots img { width: 100%; border-radius: 6px; border: 1px solid var(--line); display: block; }
+.empty { padding: 40px; text-align: center; color: var(--text-secondary); }
+/* 名前で探す欄(ステージ別・走行一覧・車種で共通。_finder.html) */
+.finder { display: flex; align-items: center; gap: 10px; margin: 6px 0 10px; }
+.finder input { flex: 1; max-width: 460px; font: inherit; font-size: 16px; padding: 8px 12px; border: 1px solid var(--line);
+                border-radius: 8px; background: var(--surface-1); color: inherit; }
+.finder input:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent; }
+.finder .count { font-size: 13px; }
+[hidden] { display: none !important; }
+</style>
+<script>
+// 探す欄の入力を、サーバー側の webapp.search_text と同じ規則にそろえる(小文字・アクセント記号を外す。日本語はそのまま)
+const FOLD_TR = {"ø": "o", "æ": "ae", "œ": "oe", "ß": "ss", "ł": "l", "đ": "d", "ı": "i"};
+const fold = s => (s || "").toLowerCase().replace(/[øæœßłđı]/g, c => FOLD_TR[c]).normalize("NFKD").replace(/\p{M}/gu, "").trim();
+const foldWords = s => fold(s).split(/\s+/).filter(Boolean);
+</script>
+
+
+<style>
+section.panel { margin-bottom: 16px; }
+section.panel h2 { margin: 0 0 10px; font-size: 17px; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin: 10px 0 4px; }
+button.big { padding: 10px 18px; font-size: 16px; }
+button:disabled { opacity: .55; cursor: default; }
+button.linklike { background: none; border: none; padding: 0; color: var(--accent-ink); text-decoration: underline; cursor: pointer; font: inherit; }
+.toggle { display: inline-flex; gap: 6px; align-items: center; margin-top: 10px; }
+.toggle input { width: 16px; height: 16px; margin: 0; }
+.headline { font-size: 17px; margin: 0 0 6px; }
+.hint { display: block; color: var(--text-secondary); font-size: 13px; }
+.folder { word-break: break-all; }
+progress { width: 100%; height: 14px; accent-color: var(--accent-fill); }
+.note-list li { margin-bottom: 6px; }
+.notice { color: var(--text-secondary); }
+.errorline { color: var(--accent-ink); font-weight: 600; }
+</style>
+
+</head>
+<body>
+<header class="top"><div class="in">
+  <a class="brand" href="/">WRC time log</a>
+  <nav>
+    
+    <a href="/" >Runs</a>
+    <a href="/stages" >Stages (charts)</a>
+    <a href="/insights" >Practice analysis</a>
+    <a href="/cars" >Cars</a>
+  </nav>
+  
+</div></header>
+<main>
+
+<h1>Import</h1>
+<p class="sub">Creates run records from PS5 screenshots.</p>
+<p class="notice" id="no-tauri" hidden>Use this screen inside the Titanokorys app.</p>
+<p class="errorline" id="import-error" role="alert" hidden>None</p>
+
+<section class="card pad panel" id="shots">
+  <h2>Screenshots</h2>
+  
+    <p>Choose the folder to import from.</p>
+    <div class="actions"><button class="primary" data-cmd="choose_folder">Choose folder</button></div>
+  
+  <label class="toggle"><input type="checkbox" id="auto-detect" data-cmd="set_auto_detect" > Look for new images automatically</label>
+</section>
+
+<section class="card pad panel" id="progress" hidden>
+  <h2>Progress</h2>
+  <progress id="prog-bar" max="1" value="0"></progress>
+  <p id="prog-text">0 / 0 images</p>
+  <div class="actions"><button id="btn-cancel" data-cmd="cancel_import">Stop</button></div>
+</section>
+
+
+
+<section class="card pad panel" id="pacenotes">
+  <h2>Pacenotes</h2>
+  
+    <p>Pacenotes are used for the split strip on stages and for the weak spots in Practice analysis.</p>
+    <p class="small muted">Source: <button class="linklike" data-cmd="open_url" data-url="https://koenvh.nl/wrc/">koenvh.nl/wrc</button> (third-party site; no licence stated). Imports one page at a time.</p>
+    
+    <p class="small">2 of 264 courses imported so far.</p>
+    
+    <div class="actions">
+      
+        <button class="primary" data-cmd="import_pacenotes_web" data-resume="1">Resume import</button>
+        <button data-cmd="import_pacenotes_web" data-resume="0">Import from koenvh.nl</button>
+      
+      <button data-cmd="import_pacenotes_folder">Read from a downloaded folder</button>
+    </div>
+  
+  <p class="small muted" id="pacenote-status" hidden> /  courses importing</p>
+  <div class="actions" id="pacenote-actions" hidden><button data-cmd="cancel_pacenotes">Stop</button></div>
+  <p class="errorline" id="pacenote-error" role="alert" hidden>None</p>
+</section>
+
+<script>
+(function () {
+  "use strict";
+  const note = document.getElementById("no-tauri");
+  const tauri = window.__TAURI__;
+  // アプリの外(普通のブラウザ)では、操作を送る先が無いので説明だけ出して何もしない
+  if (!tauri || !tauri.core || !tauri.event) {
+    if (note) note.hidden = false;
+    return;
+  }
+  const invoke = tauri.core.invoke;
+  const listen = tauri.event.listen;
+  const $ = (id) => document.getElementById(id);
+
+  function showError(message) {
+    const el = $("import-error");
+    if (el) { el.textContent = String(message); el.hidden = false; }
+  }
+  function showPacenoteError(message) {
+    const el = $("pacenote-error");
+    if (el) { el.textContent = String(message); el.hidden = false; }
+  }
+  function call(cmd, args) {
+    return invoke(cmd, args || {}).catch((err) => showError(err));
+  }
+  // 進み具合の文(殻が出す payload: {scanning, done, total, kind, stage}。kind は画面の名前、無ければ null)
+  function progressText(p) {
+    if (p.scanning) return `${p.done} / ${p.total} items checked`;
+    let text = `${p.done} / ${p.total} images`;
+    if (p.kind) {
+      text += ` · Reading: ${p.kind}`;
+      if (p.stage) text += `(${p.stage})`;
+    }
+    return text;
+  }
+
+  document.addEventListener("click", (ev) => {
+    const btn = ev.target.closest("button[data-cmd]");
+    if (!btn || btn.disabled) return;
+    const cmd = btn.dataset.cmd;
+    if (cmd === "start_import") {
+      // 押した瞬間に変える(殻の応答を待つ。始められなかったら元に戻す)
+      const label = btn.dataset.label || btn.textContent;
+      btn.dataset.label = label;
+      btn.disabled = true;
+      btn.dataset.busy = "1";
+      btn.textContent = "Importing…";
+      invoke(cmd).catch((err) => {
+        btn.disabled = false;
+        btn.dataset.busy = "0";
+        btn.textContent = label;
+        showError(err);
+      });
+      return;
+    }
+    // ペースノートの操作の失敗は、ペースノートの欄に出す(スクショの取り込みの欄とは分ける)
+    if (cmd === "import_pacenotes_web") {
+      invoke(cmd, { resume: btn.dataset.resume === "1" }).catch(showPacenoteError);
+    } else if (cmd === "import_pacenotes_folder") {
+      invoke(cmd).catch(showPacenoteError);
+    } else if (cmd === "open_url") {
+      // 開く先は殻が決めている 1 つだけ(data-url は同じ URL を書いてある)
+      invoke(cmd, { url: btn.dataset.url }).catch(showPacenoteError);
+    } else {
+      call(cmd);
+    }
+  });
+
+  // 自動検知のトグル。殻が保存できなかったら、チェックを元に戻して理由を出す
+  document.addEventListener("change", (ev) => {
+    const box = ev.target;
+    if (box && box.dataset && box.dataset.cmd === "set_auto_detect") {
+      invoke("set_auto_detect", { enabled: box.checked }).catch((err) => {
+        box.checked = !box.checked;
+        showError(err);
+      });
+    }
+  });
+
+  // 進み具合は欄の中を書き換える。終わったら、結果を殻から取り直すために読み直す
+  listen("import-progress", (ev) => {
+    const p = ev.payload;
+    const sec = $("progress"), bar = $("prog-bar"), text = $("prog-text");
+    if (!sec || !bar || !text) return;
+    sec.hidden = false;
+    const btn = $("btn-import");
+    if (btn) { btn.disabled = true; btn.dataset.busy = "1"; btn.textContent = "Importing…"; }
+    bar.max = p.total > 0 ? p.total : 1;
+    bar.value = p.done;
+    text.textContent = progressText(p);
+  }).catch(() => {});
+  // 件数が変わったら、数字だけ書き換える(取り込み中は「取り込み中…」のままにする)
+  listen("import-counts", (ev) => {
+    const c = ev.payload;
+    if ($("btn-count")) { location.reload(); return; }
+    const line = $("counts-line");
+    if (line) line.textContent = `Imported: ${c.known} images · other images: ${c.other} not used.`;
+    const btn = $("btn-import");
+    // 取り込み中の文言は変えない
+    if (btn && btn.dataset.busy !== "1") {
+      btn.textContent = `Import ${c.new_wrc} new WRC images`;
+      btn.disabled = c.new_wrc === 0;
+    }
+  }).catch(() => {});
+  listen("import-done", () => location.reload()).catch(() => {});
+  listen("pacenotes-progress", (ev) => {
+    const p = ev.payload;
+    const el = $("pacenote-status");
+    if (!el) return;
+    el.hidden = false;
+    el.textContent = `${p.done} / ${p.total} courses importing`;
+    const actions = $("pacenote-actions");
+    if (actions) actions.hidden = false;
+  }).catch(() => {});
+  listen("pacenotes-done", () => location.reload()).catch(() => {});
+})();
+</script>
+
+</main>
+</body>
+</html>

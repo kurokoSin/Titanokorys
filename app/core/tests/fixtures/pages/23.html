@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orewa — WRC タイム記録</title>
+<style>
+:root {
+  color-scheme: light;
+  --surface-0: #f4f4f2;
+  --surface-1: #ffffff;
+  --surface-2: #f0f0ee;
+  --line: #e2e2df;
+  --grid: #ececea;
+  --text-primary: #191919;
+  --text-secondary: #666666;
+  --accent: #e8590c;          /* ゲーム画面のオレンジに寄せた強調色(グラフには使わない) */
+  --accent-ink: #b3440a;
+  --accent-fill: #b3440a;     /* 白文字を載せる塗り(白との比 5.6:1)。--accent だと 3.6:1 で足りない */
+  --on-accent: #ffffff;
+  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600;
+  --series-5: #ee7fac; --series-6: #008a17; --series-7: #6a4ce2; --series-8: #ec4647;
+  --mono: ui-monospace, "SFMono-Regular", "DejaVu Sans Mono", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --surface-0: #111111;
+    --surface-1: #191919;
+    --surface-2: #222222;
+    --line: #2f2f2f;
+    --grid: #2a2a2a;
+    --text-primary: #efefef;
+    --text-secondary: #9c9c9c;
+    --accent: #ff7a2f;
+    --accent-ink: #ff9a5c;
+    --accent-fill: #ff7a2f;
+    --on-accent: #191919;     /* 明るいオレンジには黒文字(6.8:1)。白だと 2.6:1 */
+    --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05;
+    --series-5: #e24d8b; --series-6: #0aac23; --series-7: #9887ef; --series-8: #eb6263;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--surface-0); color: var(--text-primary);
+       font: 15px/1.55 system-ui, "Noto Sans CJK JP", "Noto Sans JP", sans-serif; }
+a { color: inherit; }
+header.top { background: var(--surface-1); border-bottom: 1px solid var(--line); }
+header.top .in { max-width: 1200px; margin: 0 auto; padding: 12px 20px; display: flex; align-items: baseline; gap: 24px; }
+header.top .brand { font-weight: 700; text-decoration: none; letter-spacing: .02em; border-left: 4px solid var(--accent); padding-left: 10px; }
+header.top nav a { color: var(--text-secondary); text-decoration: none; margin-right: 16px; }
+header.top nav a:hover { color: var(--text-primary); }
+header.top nav a.on { color: var(--text-primary); font-weight: 600; box-shadow: inset 0 -2px 0 var(--accent); padding-bottom: 4px; }
+/* 操作できる要素だと見て分かるように(アフォーダンス) */
+a.stage-link { color: var(--accent-ink); font-weight: 600; text-decoration: none; }
+a.stage-link:hover { text-decoration: underline; }
+a.cta { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 6px; background: var(--accent-fill);
+        color: var(--on-accent); font-weight: 600; text-decoration: none; }
+a.cta:hover { filter: brightness(1.05); }
+a.btn { display: inline-block; padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; text-decoration: none;
+        background: var(--surface-1); }
+a.btn:hover { background: var(--surface-2); }
+/* 要約の数字(画面の最初の見どころ) */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 12px 0 20px; }
+.tile { background: var(--surface-1); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+.tile .label { font-size: 12px; color: var(--text-secondary); }
+.tile .value { font-family: var(--mono); font-size: 26px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.tile .value .unit { font-size: 14px; font-weight: 400; color: var(--text-secondary); margin: 0 10px 0 2px; }
+.tile .value .dur .unit { font-size: 12px; margin: 0 4px 0 1px; }
+.tile .note { font-size: 12px; color: var(--text-secondary); }
+.tile.accent { border-color: var(--accent); }
+a.tile { display: block; text-decoration: none; color: inherit; }
+a.tile:hover { background: var(--surface-2); }
+.filters select { max-width: 260px; }
+.nowrap { white-space: nowrap; }
+/* 走行一覧: 日付の見出し行と、1 行を短く保つための指定 */
+table.runs tr.dayhead th { background: var(--surface-2); color: var(--text-primary); font-size: 13px; padding: 6px 10px; }
+table.runs th, table.runs td { padding-left: 8px; padding-right: 8px; }
+table.runs td.stagecell { min-width: 180px; }
+table.runs .sub2 { display: block; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+table.runs .car { display: inline-block; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+main { max-width: 1200px; margin: 0 auto; padding: 20px; }
+h1 { font-size: 22px; margin: 4px 0 2px; }
+h2 { font-size: 16px; margin: 28px 0 10px; }
+.sub { color: var(--text-secondary); margin: 0 0 16px; }
+.card { background: var(--surface-1); border: 1px solid var(--line); border-radius: 8px; }
+.pad { padding: 16px; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 12px; font-weight: 600; color: var(--text-secondary); white-space: nowrap; }
+tbody tr:last-child td { border-bottom: none; }
+tbody tr.link { cursor: pointer; }
+tbody tr.link:hover { background: var(--surface-2); }
+td.num, th.num { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.muted { color: var(--text-secondary); }
+.small { font-size: 12px; }
+.badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 4px;
+         border: 1px solid var(--line); color: var(--text-secondary); white-space: nowrap; }
+.badge.best { border-color: var(--accent); color: var(--accent-ink); }
+.badge.stale { border-style: dashed; }
+.filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-bottom: 14px; }
+.filters label { display: flex; flex-direction: column; font-size: 12px; color: var(--text-secondary); gap: 2px; }
+select, textarea, button { font: inherit; color: inherit; background: var(--surface-1); border: 1px solid var(--line);
+         border-radius: 6px; padding: 6px 8px; }
+button { cursor: pointer; }
+button.primary { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-accent); font-weight: 600; }
+.grid { display: grid; gap: 16px; }
+.cols-2 { grid-template-columns: 1fr 1fr; }
+@media (max-width: 800px) { .cols-2 { grid-template-columns: 1fr; } }
+dl.kv { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; margin: 0; }
+dl.kv dt { color: var(--text-secondary); font-size: 13px; }
+dl.kv dd { margin: 0; }
+.hero { display: flex; gap: 28px; flex-wrap: wrap; align-items: end; }
+.hero .big { font-family: var(--mono); font-size: 40px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.hero .label { font-size: 12px; color: var(--text-secondary); }
+.shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.shots img { width: 100%; border-radius: 6px; border: 1px solid var(--line); display: block; }
+.empty { padding: 40px; text-align: center; color: var(--text-secondary); }
+/* 名前で探す欄(ステージ別・走行一覧・車種で共通。_finder.html) */
+.finder { display: flex; align-items: center; gap: 10px; margin: 6px 0 10px; }
+.finder input { flex: 1; max-width: 460px; font: inherit; font-size: 16px; padding: 8px 12px; border: 1px solid var(--line);
+                border-radius: 8px; background: var(--surface-1); color: inherit; }
+.finder input:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent; }
+.finder .count { font-size: 13px; }
+[hidden] { display: none !important; }
+</style>
+<script>
+// 探す欄の入力を、サーバー側の webapp.search_text と同じ規則にそろえる(小文字・アクセント記号を外す。日本語はそのまま)
+const FOLD_TR = {"ø": "o", "æ": "ae", "œ": "oe", "ß": "ss", "ł": "l", "đ": "d", "ı": "i"};
+const fold = s => (s || "").toLowerCase().replace(/[øæœßłđı]/g, c => FOLD_TR[c]).normalize("NFKD").replace(/\p{M}/gu, "").trim();
+const foldWords = s => fold(s).split(/\s+/).filter(Boolean);
+</script>
+
+<style>
+
+.chart-wrap { position: relative; }
+.chart svg { width: 100%; height: auto; display: block; overflow: visible; }
+.chart .gridline { stroke: var(--grid); stroke-width: 1; }
+.chart .axis { stroke: var(--line); stroke-width: 1; }
+.chart .tick { fill: var(--text-secondary); font-size: 11px; font-family: var(--mono); }
+.chart .series { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart .dot { stroke: var(--surface-1); stroke-width: 2; }
+/* デルタグラフ: 直近以外の走行は灰色の細い線。線の名前は右端に直接書く(色だけで区別しない) */
+.chart .series.ctx { stroke: var(--text-secondary); stroke-width: 1.5; opacity: .5; }
+.chart .dot.ctx { fill: var(--text-secondary); opacity: .6; stroke-width: 1; }
+.chart .endlabel { font-size: 11px; fill: var(--text-secondary); }
+.chart .endlabel.latest { fill: var(--text-primary); font-weight: 700; }
+.chart .endlabel.ideal { fill: var(--text-primary); }
+.chart .hit { fill: transparent; cursor: pointer; }
+.chart .hit:hover + .dot, .chart .dot.on { r: 7; }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; margin-top: 6px; }
+.legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+.tip { position: absolute; pointer-events: none; background: var(--surface-1); border: 1px solid var(--line);
+       border-radius: 6px; padding: 6px 9px; font-size: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.15);
+       white-space: nowrap; display: none; z-index: 2; }
+.tip b { font-family: var(--mono); font-size: 14px; }
+.chart .glyph, .vstrip .glyph { fill: var(--text-primary); font-size: 11px; font-weight: 700; font-family: var(--mono); pointer-events: none; }
+.chart .paneltitle { fill: var(--text-secondary); font-size: 11px; }
+.chart .hit.cellr { fill-opacity: 1; cursor: pointer; }
+.chart .hit.cellr:hover { stroke: var(--text-primary); stroke-width: 1.5; }
+.chart .val { fill: var(--text-primary); font-size: 11px; font-family: var(--mono); }
+.chart .hit[data-href] { cursor: pointer; }
+.legend i.sw { width: 14px; height: 12px; border-radius: 3px; }
+.verdict { background: var(--surface-1); border: 1px solid var(--line); border-left: 4px solid var(--series-1); border-radius: 6px;
+           padding: 10px 14px; margin: 0 0 14px; line-height: 1.7; }
+.verdict .vlabel { display: inline-block; font-size: 11px; font-weight: 700; color: var(--text-secondary); margin-right: 10px; }
+.verdict .vhead strong { font-size: 16px; }
+.verdict .vitems { margin: 4px 0 0; padding-left: 1.6em; }
+.verdict .vitems li { margin: 2px 0; }
+.verdict [title] { cursor: help; text-decoration: underline dotted var(--line); text-underline-offset: 4px; }
+.verdict .vnote { margin-top: 4px; font-size: 12px; color: var(--text-secondary); }
+
+h3 { font-size: 15px; margin: 24px 0 8px; }
+ol.pacenotes { list-style: none; margin: 0; padding: 0; columns: 4 220px; column-gap: 24px; column-rule: 1px solid var(--line); }
+ol.pacenotes li { display: flex; gap: 10px; padding: 2px 0; break-inside: avoid; font-size: 13px; }
+ol.pacenotes .km { font-family: var(--mono); color: var(--text-secondary); min-width: 3.6em; text-align: right; font-variant-numeric: tabular-nums; }
+ol.pacenotes .pn { font-family: var(--mono); }
+.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin: 24px 0 12px; overflow-x: auto; }
+.tabs button { border: none; border-radius: 6px 6px 0 0; background: none; padding: 10px 16px; font-weight: 600;
+               color: var(--text-secondary); cursor: pointer; white-space: nowrap; }
+.tabs button:hover { color: var(--text-primary); background: var(--surface-2); }
+.tabs button[aria-selected="true"] { color: var(--text-primary); box-shadow: inset 0 -3px 0 var(--accent); }
+.car-pick { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+.car-pick[hidden] { display: none; }
+/* 全走行: 日時とタイムを固定して、区間の列だけ横にスクロール(ヒートマップと同じ作り) */
+.runs-wrap { overflow-x: auto; }
+table.allruns th, table.allruns td { white-space: nowrap; }
+table.allruns .sticky { position: sticky; background: var(--surface-1); z-index: 1; }
+table.allruns tr.link:hover .sticky { background: var(--surface-2); }
+table.allruns .c1 { left: 0; min-width: 130px; }
+table.allruns .c2 { left: 130px; min-width: 96px; box-shadow: 1px 0 0 var(--line); }
+table.allruns td.c2 { font-family: var(--mono); font-weight: 700; }
+table.allruns tr.pb td { font-weight: 700; color: var(--text-primary); }
+table.allruns tr.pb td.c1 { box-shadow: inset 3px 0 0 var(--accent); }
+.pill { padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; text-decoration: none; font-size: 13px; background: var(--surface-1); }
+.pill.on { border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+/* ヒートマップ(HTML の表)。左の 3 列は固定して、区間が多いときは横にスクロール */
+.heat-wrap { overflow-x: auto; }
+table.heat { width: auto; border-collapse: separate; border-spacing: 2px; font-variant-numeric: tabular-nums; }
+table.heat th, table.heat td { border: none; padding: 4px 8px; white-space: nowrap; }
+table.heat th { font-size: 12px; }
+table.heat td.cell { min-width: 44px; text-align: center; font-family: var(--mono); font-size: 12px; border-radius: 4px; color: #191919; cursor: pointer; }
+table.heat td.cell.dark { color: #ffffff; }
+table.heat .sticky { position: sticky; background: var(--surface-1); z-index: 1; }
+/* 固定列は幅を決め打ちにする(中身で幅が変わると、固定の位置がずれ、余白も生まれる) */
+table.heat .c1 { left: 0; width: 40px; min-width: 40px; text-align: center; }
+table.heat .c2 { left: 42px; width: 92px; min-width: 92px; text-align: left; }
+table.heat .c3 { left: 136px; width: 84px; min-width: 84px; text-align: right; }
+table.heat th.col { text-align: center; }
+table.heat td.c2, table.heat td.c3 { font-family: var(--mono); font-size: 12px; color: var(--text-secondary); }
+table.heat tr.pb td.c1, table.heat tr.pb td.c2, table.heat tr.pb td.c3 { color: var(--text-primary); font-weight: 700; }
+/* 固定列の右に背景をはみ出させ、セルの間の隙間(border-spacing の 2px)から後ろの色が透けないようにする。
+   はみ出しを隙間より広くすると、スクロールしていないときに S1 の左端を隠してしまう */
+table.heat .c1, table.heat .c2, table.heat .c3 { box-shadow: 2px 0 0 var(--surface-1); }
+table.heat tfoot th.c1 { min-width: 220px; box-shadow: 2px 0 0 var(--surface-1); }
+table.heat tr.pb td.c1 { box-shadow: inset 3px 0 0 var(--accent), 2px 0 0 var(--surface-1); }
+.pb-key { display: inline-block; width: 3px; height: 12px; background: var(--accent); margin-right: 6px; vertical-align: -1px; }
+table.heat tfoot th, table.heat tfoot th.c1 { text-align: left; width: auto; }
+table.heat tr.median th, table.heat tr.median td { padding-top: 8px; }
+table.heat tr.median td.cell { font-weight: 700; outline: 2px solid var(--text-primary); outline-offset: -2px; }
+table.heat tr.bestrow td { font-family: var(--mono); font-size: 11px; color: var(--text-secondary); text-align: center; }
+</style>
+
+</head>
+<body>
+<header class="top"><div class="in">
+  <a class="brand" href="/">WRC タイム記録</a>
+  <nav>
+    <a href="/" >走行一覧</a>
+    <a href="/stages" class="on">ステージ別(グラフ)</a>
+    <a href="/insights" >練習の分析</a>
+    <a href="/cars" >車種</a>
+  </nav>
+</div></header>
+<main>
+
+
+
+
+
+<p class="small muted"><a href="/stages">← ステージ別</a> ・ <a href="/?stage=Orewa">走行一覧でこのステージを絞り込む</a></p>
+<h1>Orewa <span class="muted" style="font-weight:400">オレワ</span></h1>
+<p class="sub">Fanatec Rally Oceania ・ ニュージーランド
+   ・ 9.23 km
+   ・ 98% Medium Gravel / 2% Asphalt</p>
+
+
+
+<div class="tiles">
+  <div class="tile accent"><div class="label">自己ベスト(SUBARU WRX STI NR4)</div><div class="value">05:53.377</div>
+    
+    <div class="note">2 回走行(うちリタイア 1 回) ・ 合計 6分(リタイアは除く)</div></div>
+  
+  <div class="tile"><div class="label">区間ベストをつなぐと</div><div class="value">05:53.377</div>
+    <div class="note">全区間で自己ベストを出せています</div></div>
+  
+  
+</div>
+
+
+
+
+<div class="tabs" role="tablist">
+  <button role="tab" data-tab="trend">推移</button>
+  <button role="tab" data-tab="sections">区間分析</button>
+  <button role="tab" data-tab="consistency">安定性</button>
+  <button role="tab" data-tab="conditions">条件別</button>
+  <button role="tab" data-tab="runs">全走行</button>
+  
+</div>
+
+
+
+<section class="panel" id="tab-trend" role="tabpanel">
+
+
+<h3>タイムの推移</h3>
+<div class="card pad chart">
+
+  <div class="empty">コースの距離が分からないため、平均時速を出せません。</div>
+
+</div>
+
+<h3>平均時速の推移</h3>
+<div class="card pad chart">
+
+  <div class="empty">コースの距離が分からないため、平均時速を出せません。</div>
+
+</div>
+
+
+<h3>自己ベストの更新履歴</h3>
+<div class="card pad chart">
+<div class="empty">2回以上走ると出ます。</div>
+</div>
+</section>
+
+<section class="panel" id="tab-sections" role="tabpanel" hidden>
+
+  <div class="card pad"><div class="empty">区間の分析には、全区間がそろった走行が2回以上要ります(いまは 1 回)。<br>スクショでは SPLITS のページをすべて撮ってください。</div></div>
+
+</section>
+
+<section class="panel" id="tab-consistency" role="tabpanel" hidden>
+<div class="verdict">
+  <div class="vhead"><span class="vlabel">ひとこと</span><strong >ばらつきは、まだ言えません</strong></div>
+  
+  <div class="vnote">5 回以上走ると言えます(いまは 1 回)。</div>
+</div>
+
+<div class="tiles">
+  <div class="tile"><div class="label">走行</div><div class="value">1</div><div class="note">SUBARU WRX STI NR4</div></div>
+  <div class="tile"><div class="label">中央値(いつもの走り)</div><div class="value">05:53.377</div>
+    <div class="note">自己ベストとの差 —</div></div>
+  <div class="tile"><div class="label">ばらつき(中央の半分の幅)</div><div class="value">0.0<span class="small"> 秒</span></div>
+    <div class="note">標準偏差 0.0 秒</div></div>
+  <div class="tile"><div class="label">自己ベスト +3% 以内</div><div class="value">100<span class="small"> %</span></div>
+    <div class="note">安定して速く走れた割合</div></div>
+  <div class="tile"><div class="label">ペナルティを受けた走行</div><div class="value">0<span class="small"> %</span></div>
+    <div class="note">合計 00:00.000</div></div>
+</div>
+
+
+<h3>タイムの分布</h3>
+<div class="card pad chart">
+<div class="empty">3回以上走ると出ます。</div>
+</div>
+
+<h3>区間ごとのばらつき</h3>
+<div class="card pad chart">
+<div class="empty">全区間がそろった走行が4回以上あると出ます。</div>
+</div>
+</section>
+
+<section class="panel" id="tab-conditions" role="tabpanel" hidden>
+<div class="verdict">
+  <div class="vhead"><span class="vlabel">ひとこと</span><strong >比べられる条件が、まだありません</strong></div>
+  
+  <div class="vnote">天候は Partly Cloudy だけ、モードは Time Trial だけなので比べられません。</div>
+</div>
+
+<div class="card pad"><div class="empty">比べられる条件がありません。天候・モード・アシストが違う走行が、それぞれ 2 種類以上あると出ます。<br>
+  (スクショからの記録にはアシストが入らず、Club モードには天候が無いため、主に過去の記録で比べられます)</div></div>
+
+</section>
+
+<section class="panel" id="tab-runs" role="tabpanel" hidden>
+
+
+<p class="small muted">SUBARU WRX STI NR4 の 2 回・新しい順。行をクリックすると、その走行の詳細を開きます。
+  <span class="pb-key"></span>太字で、左に線がある行が自己ベスト。</p>
+<div class="card runs-wrap">
+<table class="allruns">
+  <thead><tr><th class="sticky c1">日時</th><th class="sticky c2 num">タイム</th><th class="num">ペナルティ</th><th class="num">自己ベスト差</th>
+    <th class="num">平均時速</th><th>天候</th>
+    <th class="num">S1</th><th class="num">S2</th><th class="num">S3</th><th class="num">S4</th></tr></thead>
+  <tbody>
+  
+    
+    
+    
+    <tr class="link " data-href="/run/30" onclick="location.href=this.dataset.href">
+      <td class="sticky c1 small">2026-12-12 23:00</td>
+      <td class="sticky c2 num"><span class="badge" title="画面の表示: 16:00.000">リタイア</span></td>
+      <td class="num">16:00.000</td>
+      <td class="num"><span class="muted">—</span></td>
+      <td class="num small"></td>
+      <td class="small muted">Dry</td>
+      <td class="num small muted"></td><td class="num small muted"></td><td class="num small muted"></td><td class="num small muted"></td>
+    </tr>
+  
+    
+    
+    
+    <tr class="link pb" data-href="/run/1" onclick="location.href=this.dataset.href">
+      <td class="sticky c1 small">2026-12-09 23:03</td>
+      <td class="sticky c2 num">05:53.377</td>
+      <td class="num"><span class="muted">—</span></td>
+      <td class="num"><span class="muted">—</span></td>
+      <td class="num small">94.0 km/h</td>
+      <td class="small muted">Partly Cloudy</td>
+      <td class="num small muted">1:25.768</td><td class="num small muted">1:18.181</td><td class="num small muted">1:36.982</td><td class="num small muted">1:32.446</td>
+    </tr>
+  
+  </tbody>
+</table>
+</div>
+
+</section>
+
+
+
+<script>
+(() => {
+  // タブ: URL の #tab-名 で開くタブを覚える(再読み込みや車の切り替え後も同じタブ)
+  const tabs = [...document.querySelectorAll(".tabs button")];
+  const pick = document.querySelector(".car-pick");
+  const show = name => {
+    if (!document.getElementById("tab-" + name)) name = "trend";
+    tabs.forEach(b => b.setAttribute("aria-selected", b.dataset.tab === name));
+    document.querySelectorAll(".panel").forEach(p => p.hidden = p.id !== "tab-" + name);
+    if (pick) pick.hidden = !pick.dataset.for.split(" ").includes(name);
+    history.replaceState(null, "", "#" + name);
+    document.querySelectorAll("[data-keep-hash]").forEach(a => a.hash = name);
+  };
+  tabs.forEach(b => b.addEventListener("click", () => show(b.dataset.tab)));
+  window.addEventListener("hashchange", () => show(location.hash.slice(1)));
+  show(location.hash.slice(1) || "trend");
+
+})();
+</script>
+
+<script>
+(() => {
+  // グラフのカーソル表示とクリック
+  document.querySelectorAll(".chart-wrap").forEach(wrap => {
+    const tip = wrap.querySelector(".tip");
+    wrap.querySelectorAll(".hit").forEach(h => {
+      h.addEventListener("mouseenter", () => {
+        const d = h.dataset;
+        if (d.tip !== undefined) {
+          const [head, ...rest] = d.tip.split("\n");
+          tip.innerHTML = "";
+          const b = document.createElement("b"); b.textContent = head; tip.append(b);
+          rest.forEach(line => { tip.append(document.createElement("br"), line); });
+        } else {
+          const pen = d.pen && d.pen !== "00:00.000" ? ` ・ ペナルティ ${d.pen}` : "";
+          tip.innerHTML = `<b>${d.value}</b><br>${d.n} 回目 ・ ${d.at}${pen}<br><span style="color:var(--text-secondary)">${d.car}</span>`;
+        }
+        tip.style.display = "block";
+        const box = wrap.getBoundingClientRect(), r = h.getBoundingClientRect();
+        let left = r.left - box.left + r.width / 2 + 12;
+        if (left + tip.offsetWidth > box.width) left = r.left - box.left - tip.offsetWidth - 4;
+        tip.style.left = Math.max(0, left) + "px";
+        tip.style.top = (r.top - box.top - 8) + "px";
+      });
+      h.addEventListener("mouseleave", () => { tip.style.display = "none"; });
+      if (h.dataset.href) h.addEventListener("click", () => location.href = h.dataset.href);
+    });
+  });
+})();
+</script>
+
+
+</main>
+</body>
+</html>

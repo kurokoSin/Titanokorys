@@ -1,0 +1,79 @@
+{# グラフの共通部品(ステージ画面と練習の分析で使う): 見た目、ひとこと総評、カーソル表示とクリック #}
+{% macro chart_styles() %}
+.chart-wrap { position: relative; }
+.chart svg { width: 100%; height: auto; display: block; overflow: visible; }
+.chart .gridline { stroke: var(--grid); stroke-width: 1; }
+.chart .axis { stroke: var(--line); stroke-width: 1; }
+.chart .tick { fill: var(--text-secondary); font-size: 11px; font-family: var(--mono); }
+.chart .series { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart .dot { stroke: var(--surface-1); stroke-width: 2; }
+/* デルタグラフ: 直近以外の走行は灰色の細い線。線の名前は右端に直接書く(色だけで区別しない) */
+.chart .series.ctx { stroke: var(--text-secondary); stroke-width: 1.5; opacity: .5; }
+.chart .dot.ctx { fill: var(--text-secondary); opacity: .6; stroke-width: 1; }
+.chart .endlabel { font-size: 11px; fill: var(--text-secondary); }
+.chart .endlabel.latest { fill: var(--text-primary); font-weight: 700; }
+.chart .endlabel.ideal { fill: var(--text-primary); }
+.chart .hit { fill: transparent; cursor: pointer; }
+.chart .hit:hover + .dot, .chart .dot.on { r: 7; }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; margin-top: 6px; }
+.legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+.tip { position: absolute; pointer-events: none; background: var(--surface-1); border: 1px solid var(--line);
+       border-radius: 6px; padding: 6px 9px; font-size: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.15);
+       white-space: nowrap; display: none; z-index: 2; }
+.tip b { font-family: var(--mono); font-size: 14px; }
+.chart .glyph, .vstrip .glyph { fill: var(--text-primary); font-size: 11px; font-weight: 700; font-family: var(--mono); pointer-events: none; }
+.chart .paneltitle { fill: var(--text-secondary); font-size: 11px; }
+.chart .hit.cellr { fill-opacity: 1; cursor: pointer; }
+.chart .hit.cellr:hover { stroke: var(--text-primary); stroke-width: 1.5; }
+.chart .val { fill: var(--text-primary); font-size: 11px; font-family: var(--mono); }
+.chart .hit[data-href] { cursor: pointer; }
+.legend i.sw { width: 14px; height: 12px; border-radius: 3px; }
+.verdict { background: var(--surface-1); border: 1px solid var(--line); border-left: 4px solid var(--series-1); border-radius: 6px;
+           padding: 10px 14px; margin: 0 0 14px; line-height: 1.7; }
+.verdict .vlabel { display: inline-block; font-size: 11px; font-weight: 700; color: var(--text-secondary); margin-right: 10px; }
+.verdict .vhead strong { font-size: 16px; }
+.verdict .vitems { margin: 4px 0 0; padding-left: 1.6em; }
+.verdict .vitems li { margin: 2px 0; }
+.verdict [title] { cursor: help; text-decoration: underline dotted var(--line); text-underline-offset: 4px; }
+.verdict .vnote { margin-top: 4px; font-size: 12px; color: var(--text-secondary); }
+{% endmacro %}
+
+{# ひとこと総評: 1 行目に太字の結論、その下に 1 行 1 つのことを最大 2 行。根拠の数値は行に触れると出る(段階的開示) #}
+{% macro verdict(v) %}{% if v %}<div class="verdict">
+  <div class="vhead"><span class="vlabel">{{ t("chart-verdict-label") }}</span><strong {% if v.head_detail %}title="{{ v.head_detail }}"{% endif %}>{{ v.head }}</strong></div>
+  {% if v["items"] %}<ol class="vitems">{% for i in v["items"] %}<li {% if i.detail %}title="{{ i.detail }}"{% endif %}>{{ i.text }}</li>{% endfor %}</ol>{% endif %}
+  {% if v.note %}<div class="vnote">{{ v.note }}</div>{% endif %}
+</div>{% endif %}{% endmacro %}
+
+{% macro chart_script() %}
+<script>
+(() => {
+  // グラフのカーソル表示とクリック
+  document.querySelectorAll(".chart-wrap").forEach(wrap => {
+    const tip = wrap.querySelector(".tip");
+    wrap.querySelectorAll(".hit").forEach(h => {
+      h.addEventListener("mouseenter", () => {
+        const d = h.dataset;
+        if (d.tip !== undefined) {
+          const [head, ...rest] = d.tip.split("\n");
+          tip.innerHTML = "";
+          const b = document.createElement("b"); b.textContent = head; tip.append(b);
+          rest.forEach(line => { tip.append(document.createElement("br"), line); });
+        } else {
+          const pen = d.pen && d.pen !== "00:00.000" ? ` {{ t("sep-dot") }} {{ t("chart-tip-penalty") }} ${d.pen}` : "";
+          tip.innerHTML = `<b>${d.value}</b><br>{% if lang == "en" %}{{ t("chart-tip-run") }} {% endif %}${d.n}{% if lang == "ja" %} {{ t("chart-tip-run") }}{% endif %} {{ t("sep-dot") }} ${d.at}${pen}<br><span style="color:var(--text-secondary)">${d.car}</span>`;
+        }
+        tip.style.display = "block";
+        const box = wrap.getBoundingClientRect(), r = h.getBoundingClientRect();
+        let left = r.left - box.left + r.width / 2 + 12;
+        if (left + tip.offsetWidth > box.width) left = r.left - box.left - tip.offsetWidth - 4;
+        tip.style.left = Math.max(0, left) + "px";
+        tip.style.top = (r.top - box.top - 8) + "px";
+      });
+      h.addEventListener("mouseleave", () => { tip.style.display = "none"; });
+      if (h.dataset.href) h.addEventListener("click", () => location.href = h.dataset.href);
+    });
+  });
+})();
+</script>
+{% endmacro %}

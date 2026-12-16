@@ -1,0 +1,9 @@
+{# 名前で探す欄。ステージ別・走行一覧・車種で同じ見た目と操作にする(ヤコブの法則: 同じ作法)。
+   絞り込みの処理は各ページの script が受け持つ(ステージ別・車種はページ内、走行一覧はサーバー側)。 #}
+{% macro finder(placeholder, value="", name=none) %}
+<div class="finder">
+  <input id="q" type="search" {% if name %}name="{{ name }}" {% endif %}value="{{ value }}" placeholder="{{ placeholder }}"
+         autocomplete="off" autofocus aria-label="{{ t('finder-aria') }}">
+  <span class="count muted" id="count"></span>
+</div>
+{% endmacro %}

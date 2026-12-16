@@ -1,0 +1,18 @@
+# 個人のデータ(公開しない)
+private/
+CLAUDE.md
+.claude/
+
+# Python 版(作者の手元用。公開しない)
+python/
+.venv/
+__pycache__/
+
+# Rust
+target/
+app/src-tauri/gen/
+# OCR のモデル(app/scripts/fetch_ocr_models.sh で取る。配布しない)
+app/models/
+# 配布物に入れるもの(app/scripts/fetch_onnxruntime.sh・.ps1 と fetch_ocr_models.sh で取る。リポジトリに入れない)
+app/src-tauri/resources/onnxruntime/
+app/src-tauri/resources/models/

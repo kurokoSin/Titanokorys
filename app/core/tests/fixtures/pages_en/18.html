@@ -1,0 +1,2341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cars — WRC time log</title>
+<style>
+:root {
+  color-scheme: light;
+  --surface-0: #f4f4f2;
+  --surface-1: #ffffff;
+  --surface-2: #f0f0ee;
+  --line: #e2e2df;
+  --grid: #ececea;
+  --text-primary: #191919;
+  --text-secondary: #666666;
+  --accent: #e8590c;          /* ゲーム画面のオレンジに寄せた強調色(グラフには使わない) */
+  --accent-ink: #b3440a;
+  --accent-fill: #b3440a;     /* 白文字を載せる塗り(白との比 5.6:1)。--accent だと 3.6:1 で足りない */
+  --on-accent: #ffffff;
+  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600;
+  --series-5: #ee7fac; --series-6: #008a17; --series-7: #6a4ce2; --series-8: #ec4647;
+  --mono: ui-monospace, "SFMono-Regular", "DejaVu Sans Mono", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --surface-0: #111111;
+    --surface-1: #191919;
+    --surface-2: #222222;
+    --line: #2f2f2f;
+    --grid: #2a2a2a;
+    --text-primary: #efefef;
+    --text-secondary: #9c9c9c;
+    --accent: #ff7a2f;
+    --accent-ink: #ff9a5c;
+    --accent-fill: #ff7a2f;
+    --on-accent: #191919;     /* 明るいオレンジには黒文字(6.8:1)。白だと 2.6:1 */
+    --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05;
+    --series-5: #e24d8b; --series-6: #0aac23; --series-7: #9887ef; --series-8: #eb6263;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--surface-0); color: var(--text-primary);
+       font: 15px/1.55 system-ui, "Noto Sans CJK JP", "Noto Sans JP", sans-serif; }
+a { color: inherit; }
+header.top { background: var(--surface-1); border-bottom: 1px solid var(--line); }
+header.top .in { max-width: 1200px; margin: 0 auto; padding: 12px 20px; display: flex; align-items: baseline; gap: 24px; }
+header.top .brand { font-weight: 700; text-decoration: none; letter-spacing: .02em; border-left: 4px solid var(--accent); padding-left: 10px; }
+header.top nav a { color: var(--text-secondary); text-decoration: none; margin-right: 16px; }
+header.top nav a:hover { color: var(--text-primary); }
+header.top nav a.on { color: var(--text-primary); font-weight: 600; box-shadow: inset 0 -2px 0 var(--accent); padding-bottom: 4px; }
+/* 操作できる要素だと見て分かるように(アフォーダンス) */
+a.stage-link { color: var(--accent-ink); font-weight: 600; text-decoration: none; }
+a.stage-link:hover { text-decoration: underline; }
+a.cta { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 6px; background: var(--accent-fill);
+        color: var(--on-accent); font-weight: 600; text-decoration: none; }
+a.cta:hover { filter: brightness(1.05); }
+a.btn { display: inline-block; padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; text-decoration: none;
+        background: var(--surface-1); }
+a.btn:hover { background: var(--surface-2); }
+/* 要約の数字(画面の最初の見どころ) */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 12px 0 20px; }
+.tile { background: var(--surface-1); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+.tile .label { font-size: 12px; color: var(--text-secondary); }
+.tile .value { font-family: var(--mono); font-size: 26px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.tile .value .unit { font-size: 14px; font-weight: 400; color: var(--text-secondary); margin: 0 10px 0 2px; }
+.tile .value .dur .unit { font-size: 12px; margin: 0 4px 0 1px; }
+.tile .note { font-size: 12px; color: var(--text-secondary); }
+.tile.accent { border-color: var(--accent); }
+a.tile { display: block; text-decoration: none; color: inherit; }
+a.tile:hover { background: var(--surface-2); }
+.filters select { max-width: 260px; }
+.nowrap { white-space: nowrap; }
+/* 走行一覧: 日付の見出し行と、1 行を短く保つための指定 */
+table.runs tr.dayhead th { background: var(--surface-2); color: var(--text-primary); font-size: 13px; padding: 6px 10px; }
+table.runs th, table.runs td { padding-left: 8px; padding-right: 8px; }
+table.runs td.stagecell { min-width: 180px; }
+table.runs .sub2 { display: block; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+table.runs .car { display: inline-block; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+main { max-width: 1200px; margin: 0 auto; padding: 20px; }
+h1 { font-size: 22px; margin: 4px 0 2px; }
+h2 { font-size: 16px; margin: 28px 0 10px; }
+.sub { color: var(--text-secondary); margin: 0 0 16px; }
+.card { background: var(--surface-1); border: 1px solid var(--line); border-radius: 8px; }
+.pad { padding: 16px; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 12px; font-weight: 600; color: var(--text-secondary); white-space: nowrap; }
+tbody tr:last-child td { border-bottom: none; }
+tbody tr.link { cursor: pointer; }
+tbody tr.link:hover { background: var(--surface-2); }
+td.num, th.num { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.muted { color: var(--text-secondary); }
+.small { font-size: 12px; }
+.badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 4px;
+         border: 1px solid var(--line); color: var(--text-secondary); white-space: nowrap; }
+.badge.best { border-color: var(--accent); color: var(--accent-ink); }
+.badge.stale { border-style: dashed; }
+.filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-bottom: 14px; }
+.filters label { display: flex; flex-direction: column; font-size: 12px; color: var(--text-secondary); gap: 2px; }
+select, textarea, button { font: inherit; color: inherit; background: var(--surface-1); border: 1px solid var(--line);
+         border-radius: 6px; padding: 6px 8px; }
+button { cursor: pointer; }
+button.primary { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-accent); font-weight: 600; }
+.grid { display: grid; gap: 16px; }
+.cols-2 { grid-template-columns: 1fr 1fr; }
+@media (max-width: 800px) { .cols-2 { grid-template-columns: 1fr; } }
+dl.kv { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; margin: 0; }
+dl.kv dt { color: var(--text-secondary); font-size: 13px; }
+dl.kv dd { margin: 0; }
+.hero { display: flex; gap: 28px; flex-wrap: wrap; align-items: end; }
+.hero .big { font-family: var(--mono); font-size: 40px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.hero .label { font-size: 12px; color: var(--text-secondary); }
+.shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.shots img { width: 100%; border-radius: 6px; border: 1px solid var(--line); display: block; }
+.empty { padding: 40px; text-align: center; color: var(--text-secondary); }
+/* 名前で探す欄(ステージ別・走行一覧・車種で共通。_finder.html) */
+.finder { display: flex; align-items: center; gap: 10px; margin: 6px 0 10px; }
+.finder input { flex: 1; max-width: 460px; font: inherit; font-size: 16px; padding: 8px 12px; border: 1px solid var(--line);
+                border-radius: 8px; background: var(--surface-1); color: inherit; }
+.finder input:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent; }
+.finder .count { font-size: 13px; }
+[hidden] { display: none !important; }
+</style>
+<script>
+// 探す欄の入力を、サーバー側の webapp.search_text と同じ規則にそろえる(小文字・アクセント記号を外す。日本語はそのまま)
+const FOLD_TR = {"ø": "o", "æ": "ae", "œ": "oe", "ß": "ss", "ł": "l", "đ": "d", "ı": "i"};
+const fold = s => (s || "").toLowerCase().replace(/[øæœßłđı]/g, c => FOLD_TR[c]).normalize("NFKD").replace(/\p{M}/gu, "").trim();
+const foldWords = s => fold(s).split(/\s+/).filter(Boolean);
+</script>
+
+
+<style>
+.jump { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+.jump .pill { padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; text-decoration: none; font-size: 12px; background: var(--surface-1); }
+.jump .pill:hover { border-color: var(--accent); }
+section.cls { scroll-margin-top: 12px; }
+/* クラスごとの表で列の位置をそろえる(上下に見比べやすくする) */
+table.cars { table-layout: fixed; width: 100%; }
+td.num, th.num { white-space: nowrap; }
+td.dt { white-space: nowrap; line-height: 1.35; }
+details.notyet > summary { cursor: pointer; padding: 10px 14px; font-size: 13px; color: var(--text-secondary); }
+details.notyet > summary:hover { color: var(--text-primary); }
+details.notyet.after { border-top: 1px solid var(--line); }
+/* 上に走った車の表があるときは見出しを重ねない。探していて上の表が隠れたら(.solo)見出しを出す */
+details.notyet.after:not(.solo) thead { display: none; }
+details.notyet[open] > summary { border-bottom: 1px solid var(--line); }
+</style>
+
+</head>
+<body>
+<header class="top"><div class="in">
+  <a class="brand" href="/">WRC time log</a>
+  <nav>
+    
+    <a href="/" >Runs</a>
+    <a href="/stages" >Stages (charts)</a>
+    <a href="/insights" >Practice analysis</a>
+    <a href="/cars" class="on">Cars</a>
+  </nav>
+  
+</div></header>
+<main>
+
+<h1>Cars</h1>
+<p class="sub">All 99 cars in the game, by class (4 driven so far).
+  Specs are read from the vehicle selection screenshots and cover 93 cars (the 3 Builder Vehicle types are built by you, so they have no fixed specs).Pick a run count to open that car&#39;s runs.
+  Cars not yet driven are under &#34;Not driven&#34; in each class.</p>
+
+
+
+<div class="finder">
+  <input id="q" type="search" value="" placeholder="Search cars (e.g. Fabia, Lancia, Rally2, 1995)"
+         autocomplete="off" autofocus aria-label="Search by name">
+  <span class="count muted" id="count"></span>
+</div>
+
+
+
+<nav class="jump">
+  <a class="pill" href="#c1" data-r="c1">WRC <span class="muted">7</span></a><a class="pill" href="#c2" data-r="c2">WRC2 <span class="muted">8</span></a><a class="pill" href="#c3" data-r="c3">Junior WRC <span class="muted">3</span></a><a class="pill" href="#c4" data-r="c4">World Rally Car: 2017-2021 <span class="muted">4</span></a><a class="pill" href="#c5" data-r="c5">World Rally Car: 2012-2016 <span class="muted">3</span></a><a class="pill" href="#c6" data-r="c6">World Rally Car: 1997-2011 <span class="muted">13</span></a><a class="pill" href="#c7" data-r="c7">Rally2 <span class="muted">5</span></a><a class="pill" href="#c8" data-r="c8">Rally3 <span class="muted">2</span></a><a class="pill" href="#c9" data-r="c9">Rally4 <span class="muted">7</span></a><a class="pill" href="#c10" data-r="c10">NR4/R4 <span class="muted">3</span></a><a class="pill" href="#c11" data-r="c11">S2000 <span class="muted">3</span></a><a class="pill" href="#c12" data-r="c12">S1600 <span class="muted">5</span></a><a class="pill" href="#c13" data-r="c13">F2 Kit Car <span class="muted">7</span></a><a class="pill" href="#c14" data-r="c14">Group A <span class="muted">5</span></a><a class="pill" href="#c15" data-r="c15">Group B (4WD) <span class="muted">5</span></a><a class="pill" href="#c16" data-r="c16">Group B (RWD) <span class="muted">4</span></a><a class="pill" href="#c17" data-r="c17">H3 (RWD) <span class="muted">6</span></a><a class="pill" href="#c18" data-r="c18">H2 (RWD) <span class="muted">7</span></a><a class="pill" href="#c19" data-r="c19">H2 (FWD) <span class="muted">3</span></a><a class="pill" href="#c20" data-r="c20">H1 (FWD) <span class="muted">3</span></a>
+</nav>
+
+
+
+
+
+
+
+
+
+
+
+<section class="cls" id="c1">
+<h2>WRC <span class="muted small" style="font-weight:400">7 cars · 20 runs driven</span></h2>
+<div class="card">
+
+<table class="cars"><colgroup><col><col style="width:52px"><col style="width:76px"><col style="width:76px"><col style="width:60px">
+    <col style="width:76px"><col style="width:150px"><col style="width:60px"></colgroup><thead><tr>
+    <th>Car</th><th class="num">Year</th><th class="num">Power</th><th class="num">Weight</th>
+    <th class="num" title="Weight ÷ power. Lower means quicker acceleration.">kg/hp</th>
+    <th class="num">Engine</th><th>Transmission / induction</th><th class="num">Runs</th>
+  </tr></thead>
+  <tbody>
+    <tr data-q="toyota gr yaris rally1 hybrid &#39;24 toyota wrc 5-speed sequential | turbo-hybrid wrc 24 locations &amp; cars 2024" data-id="6">
+      <td class="carname">Toyota GR Yaris Rally1 HYBRID &#39;24
+        
+        <div class="muted small">WRC 24 Locations &amp; Cars</div></td>
+      
+      <td class="num">2024</td>
+      <td class="num">514 bhp</td>
+      <td class="num">1260 kg</td>
+      <td class="num muted">2.45</td>
+      <td class="num small">1,600 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">5-Speed Sequential<br>Turbo-Hybrid</td>
+      
+      <td class="num"><a class="stage-link" href="/?car=Toyota+GR+Yaris+Rally1+HYBRID+&#39;24">20 runs</a></td>
+    </tr>
+</tbody>
+</table>
+
+
+<details class="notyet after">
+  <summary>Not driven: 6 cars</summary>
+  <table class="cars"><colgroup><col><col style="width:52px"><col style="width:76px"><col style="width:76px"><col style="width:60px">
+    <col style="width:76px"><col style="width:150px"><col style="width:60px"></colgroup><thead><tr>
+    <th>Car</th><th class="num">Year</th><th class="num">Power</th><th class="num">Weight</th>
+    <th class="num" title="Weight ÷ power. Lower means quicker acceleration.">kg/hp</th>
+    <th class="num">Engine</th><th>Transmission / induction</th><th class="num">Runs</th>
+  </tr></thead>
+    <tbody>
+    <tr data-q="wrc builder vehicle wrc wrc" data-id="7">
+      <td class="carname">WRC Builder Vehicle
+        
+        </td>
+      
+      
+      <td colspan="6" class="small muted">Built by you, so the specs differ for each car.</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="ford puma rally1 hybrid &#39;23 ford wrc 5-speed sequential | turbo-hybrid 2023" data-id="1">
+      <td class="carname">Ford Puma Rally1 HYBRID &#39;23
+        
+        </td>
+      
+      <td class="num">2023</td>
+      <td class="num">514 bhp</td>
+      <td class="num">1260 kg</td>
+      <td class="num muted">2.45</td>
+      <td class="num small">1,600 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">5-Speed Sequential<br>Turbo-Hybrid</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="hyundai i20 n rally1 hybrid &#39;23 hyundai wrc 5-speed sequential | turbo-hybrid 2023" data-id="3">
+      <td class="carname">Hyundai i20 N Rally1 HYBRID &#39;23
+        
+        </td>
+      
+      <td class="num">2023</td>
+      <td class="num">514 bhp</td>
+      <td class="num">1260 kg</td>
+      <td class="num muted">2.45</td>
+      <td class="num small">1,600 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">5-Speed Sequential<br>Turbo-Hybrid</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="toyota gr yaris rally1 hybrid &#39;23 toyota wrc 5-speed sequential | turbo-hybrid 2023" data-id="5">
+      <td class="carname">Toyota GR Yaris Rally1 HYBRID &#39;23
+        
+        </td>
+      
+      <td class="num">2023</td>
+      <td class="num">514 bhp</td>
+      <td class="num">1260 kg</td>
+      <td class="num muted">2.45</td>
+      <td class="num small">1,600 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">5-Speed Sequential<br>Turbo-Hybrid</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="ford puma rally1 hybrid &#39;24 ford wrc 5-speed sequential | turbo-hybrid wrc 24 locations &amp; cars 2024" data-id="2">
+      <td class="carname">Ford Puma Rally1 HYBRID &#39;24
+        
+        <div class="muted small">WRC 24 Locations &amp; Cars</div></td>
+      
+      <td class="num">2024</td>
+      <td class="num">514 bhp</td>
+      <td class="num">1260 kg</td>
+      <td class="num muted">2.45</td>
+      <td class="num small">1,600 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">5-Speed Sequential<br>Turbo-Hybrid</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="hyundai i20 n rally1 hybrid &#39;24 hyundai wrc 5-speed sequential | turbo-hybrid wrc 24 locations &amp; cars 2024" data-id="4">
+      <td class="carname">Hyundai i20 N Rally1 HYBRID &#39;24
+        
+        <div class="muted small">WRC 24 Locations &amp; Cars</div></td>
+      
+      <td class="num">2024</td>
+      <td class="num">514 bhp</td>
+      <td class="num">1260 kg</td>
+      <td class="num muted">2.45</td>
+      <td class="num small">1,600 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">5-Speed Sequential<br>Turbo-Hybrid</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+</tbody>
+  </table>
+</details>
+
+</div>
+</section>
+
+
+
+<section class="cls" id="c2">
+<h2>WRC2 <span class="muted small" style="font-weight:400">8 cars</span></h2>
+<div class="card">
+
+
+<details class="notyet">
+  <summary>Not driven: 8 cars</summary>
+  <table class="cars"><colgroup><col><col style="width:52px"><col style="width:76px"><col style="width:76px"><col style="width:60px">
+    <col style="width:76px"><col style="width:150px"><col style="width:60px"></colgroup><thead><tr>
+    <th>Car</th><th class="num">Year</th><th class="num">Power</th><th class="num">Weight</th>
+    <th class="num" title="Weight ÷ power. Lower means quicker acceleration.">kg/hp</th>
+    <th class="num">Engine</th><th>Transmission / induction</th><th class="num">Runs</th>
+  </tr></thead>
+    <tbody>
+    <tr data-q="wrc2 builder vehicle wrc2 wrc2" data-id="15">
+      <td class="carname">WRC2 Builder Vehicle
+        
+        </td>
+      
+      
+      <td colspan="6" class="small muted">Built by you, so the specs differ for each car.</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="citroen c3 rally2 citroen wrc2 5-speed sequential | turbocharged 2018" data-id="8">
+      <td class="carname">Citroën C3 Rally2
+        
+        </td>
+      
+      <td class="num">2018</td>
+      <td class="num">282 bhp</td>
+      <td class="num">1230 kg</td>
+      <td class="num muted">4.36</td>
+      <td class="num small">1,600 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">5-Speed Sequential<br>Turbocharged</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="volkswagen polo gti r5 volkswagen wrc2 rally2 5-speed sequential | turbocharged 2018" data-id="14">
+      <td class="carname">Volkswagen Polo GTI R5
+        <span class="muted small">(also in Rally2)</span>
+        </td>
+      
+      <td class="num">2018</td>
+      <td class="num">272 bhp</td>
+      <td class="num">1230 kg</td>
+      <td class="num muted">4.52</td>
+      <td class="num small">1,600 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">5-Speed Sequential<br>Turbocharged</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="skoda fabia rally2 evo skoda wrc2 rally2 5-speed sequential | turbocharged 2018" data-id="11">
+      <td class="carname">ŠKODA Fabia Rally2 Evo
+        <span class="muted small">(also in Rally2)</span>
+        </td>
+      
+      <td class="num">2018</td>
+      <td class="num">287 bhp</td>
+      <td class="num">1230 kg</td>
+      <td class="num muted">4.29</td>
+      <td class="num small">1,620 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">5-Speed Sequential<br>Turbocharged</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="ford fiesta rally2 ford wrc2 5-speed sequential | turbocharged 2019" data-id="9">
+      <td class="carname">Ford Fiesta Rally2
+        
+        </td>
+      
+      <td class="num">2019</td>
+      <td class="num">290 bhp</td>
+      <td class="num">1230 kg</td>
+      <td class="num muted">4.24</td>
+      <td class="num small">1,600 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">5-Speed Sequential<br>Turbocharged</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="hyundai i20 n rally2 hyundai wrc2 5-speed sequential | turbocharged 2020" data-id="10">
+      <td class="carname">Hyundai i20 N Rally2
+        
+        </td>
+      
+      <td class="num">2020</td>
+      <td class="num">290 bhp</td>
+      <td class="num">1230 kg</td>
+      <td class="num muted">4.24</td>
+      <td class="num small">1,600 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">5-Speed Sequential<br>Turbocharged</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="skoda fabia rs rally2 skoda wrc2 rally2 5-speed sequential | turbocharged 2022" data-id="12">
+      <td class="carname">ŠKODA Fabia RS Rally2
+        <span class="muted small">(also in Rally2)</span>
+        </td>
+      
+      <td class="num">2022</td>
+      <td class="num">300 bhp</td>
+      <td class="num">1230 kg</td>
+      <td class="num muted">4.10</td>
+      <td class="num small">1,600 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">5-Speed Sequential<br>Turbocharged</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="toyota gr yaris rally2 toyota wrc2 5-speed sequential | turbocharged wrc 24 locations &amp; cars 2024" data-id="13">
+      <td class="carname">Toyota GR Yaris Rally2
+        
+        <div class="muted small">WRC 24 Locations &amp; Cars</div></td>
+      
+      <td class="num">2024</td>
+      <td class="num">300 bhp</td>
+      <td class="num">1230 kg</td>
+      <td class="num muted">4.10</td>
+      <td class="num small">1,600 cc<div class="muted">3 cylinders</div></td>
+      
+      <td class="small muted dt">5-Speed Sequential<br>Turbocharged</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+</tbody>
+  </table>
+</details>
+
+</div>
+</section>
+
+
+
+<section class="cls" id="c3">
+<h2>Junior WRC <span class="muted small" style="font-weight:400">3 cars</span></h2>
+<div class="card">
+
+
+<details class="notyet">
+  <summary>Not driven: 3 cars</summary>
+  <table class="cars"><colgroup><col><col style="width:52px"><col style="width:76px"><col style="width:76px"><col style="width:60px">
+    <col style="width:76px"><col style="width:150px"><col style="width:60px"></colgroup><thead><tr>
+    <th>Car</th><th class="num">Year</th><th class="num">Power</th><th class="num">Weight</th>
+    <th class="num" title="Weight ÷ power. Lower means quicker acceleration.">kg/hp</th>
+    <th class="num">Engine</th><th>Transmission / induction</th><th class="num">Runs</th>
+  </tr></thead>
+    <tbody>
+    <tr data-q="junior wrc builder vehicle junior junior wrc" data-id="18">
+      <td class="carname">Junior WRC Builder Vehicle
+        
+        </td>
+      
+      
+      <td colspan="6" class="small muted">Built by you, so the specs differ for each car.</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="ford fiesta rally3 ford junior wrc rally3 5-speed sequential | turbocharged 2022" data-id="16">
+      <td class="carname">Ford Fiesta Rally3
+        <span class="muted small">(also in Rally3)</span>
+        </td>
+      
+      <td class="num">2022</td>
+      <td class="num">235 bhp</td>
+      <td class="num">1210 kg</td>
+      <td class="num muted">5.15</td>
+      <td class="num small">1,497 cc<div class="muted">3 cylinders</div></td>
+      
+      <td class="small muted dt">5-Speed Sequential<br>Turbocharged</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="ford fiesta rally3 evo ford junior wrc 5-speed sequential | turbocharged wrc 24 locations &amp; cars 2024" data-id="17">
+      <td class="carname">Ford Fiesta Rally3 Evo
+        
+        <div class="muted small">WRC 24 Locations &amp; Cars</div></td>
+      
+      <td class="num">2024</td>
+      <td class="num">235 bhp</td>
+      <td class="num">1230 kg</td>
+      <td class="num muted">5.23</td>
+      <td class="num small">1,500 cc<div class="muted">3 cylinders</div></td>
+      
+      <td class="small muted dt">5-Speed Sequential<br>Turbocharged</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+</tbody>
+  </table>
+</details>
+
+</div>
+</section>
+
+
+
+<section class="cls" id="c4">
+<h2>World Rally Car: 2017-2021 <span class="muted small" style="font-weight:400">4 cars</span></h2>
+<div class="card">
+
+
+<details class="notyet">
+  <summary>Not driven: 4 cars</summary>
+  <table class="cars"><colgroup><col><col style="width:52px"><col style="width:76px"><col style="width:76px"><col style="width:60px">
+    <col style="width:76px"><col style="width:150px"><col style="width:60px"></colgroup><thead><tr>
+    <th>Car</th><th class="num">Year</th><th class="num">Power</th><th class="num">Weight</th>
+    <th class="num" title="Weight ÷ power. Lower means quicker acceleration.">kg/hp</th>
+    <th class="num">Engine</th><th>Transmission / induction</th><th class="num">Runs</th>
+  </tr></thead>
+    <tbody>
+    <tr data-q="volkswagen polo 2017 volkswagen world rally car: 2017-2021 6-speed sequential | turbocharged 2017" data-id="22">
+      <td class="carname">Volkswagen Polo 2017
+        
+        </td>
+      
+      <td class="num">2017</td>
+      <td class="num">395 bhp</td>
+      <td class="num">1220 kg</td>
+      <td class="num muted">3.09</td>
+      <td class="num small">1,600 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">6-Speed Sequential<br>Turbocharged</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="citroen c3 wrc citroen world rally car: 2017-2021 6-speed sequential | turbocharged le maestros 2018" data-id="19">
+      <td class="carname">Citroën C3 WRC
+        
+        <div class="muted small">Le Maestros</div></td>
+      
+      <td class="num">2018</td>
+      <td class="num">380 bhp</td>
+      <td class="num">1190 kg</td>
+      <td class="num muted">3.13</td>
+      <td class="num small">1,600 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">6-Speed Sequential<br>Turbocharged</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="ford fiesta wrc ford world rally car: 2017-2021 6-speed sequential | turbocharged 2019" data-id="20">
+      <td class="carname">Ford Fiesta WRC
+        
+        </td>
+      
+      <td class="num">2019</td>
+      <td class="num">380 bhp</td>
+      <td class="num">1190 kg</td>
+      <td class="num muted">3.13</td>
+      <td class="num small">1,600 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">6-Speed Sequential<br>Turbocharged</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="hyundai i20 coupe wrc &#39;21 hyundai world rally car: 2017-2021 6-speed sequential | turbocharged hard chargers 2021" data-id="21">
+      <td class="carname">Hyundai i20 Coupe WRC &#39;21
+        
+        <div class="muted small">Hard Chargers</div></td>
+      
+      <td class="num">2021</td>
+      <td class="num">380 bhp</td>
+      <td class="num">1190 kg</td>
+      <td class="num muted">3.13</td>
+      <td class="num small">1,600 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">6-Speed Sequential<br>Turbocharged</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+</tbody>
+  </table>
+</details>
+
+</div>
+</section>
+
+
+
+<section class="cls" id="c5">
+<h2>World Rally Car: 2012-2016 <span class="muted small" style="font-weight:400">3 cars</span></h2>
+<div class="card">
+
+
+<details class="notyet">
+  <summary>Not driven: 3 cars</summary>
+  <table class="cars"><colgroup><col><col style="width:52px"><col style="width:76px"><col style="width:76px"><col style="width:60px">
+    <col style="width:76px"><col style="width:150px"><col style="width:60px"></colgroup><thead><tr>
+    <th>Car</th><th class="num">Year</th><th class="num">Power</th><th class="num">Weight</th>
+    <th class="num" title="Weight ÷ power. Lower means quicker acceleration.">kg/hp</th>
+    <th class="num">Engine</th><th>Transmission / induction</th><th class="num">Runs</th>
+  </tr></thead>
+    <tbody>
+    <tr data-q="citroen ds3 wrc &#39;12 citroen world rally car: 2012-2016 6-speed sequential | turbocharged le maestros 2012" data-id="23">
+      <td class="carname">Citroen DS3 WRC &#39;12
+        
+        <div class="muted small">Le Maestros</div></td>
+      
+      <td class="num">2012</td>
+      <td class="num">300 bhp</td>
+      <td class="num">1200 kg</td>
+      <td class="num muted">4.00</td>
+      <td class="num small">1,598 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">6-Speed Sequential<br>Turbocharged</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="mini john cooper works wrc mini world rally car: 2012-2016 6-speed sequential | turbocharged 2012" data-id="25">
+      <td class="carname">MINI John Cooper Works WRC
+        
+        </td>
+      
+      <td class="num">2012</td>
+      <td class="num">315 bhp</td>
+      <td class="num">1200 kg</td>
+      <td class="num muted">3.81</td>
+      <td class="num small">1,598 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">6-Speed Sequential<br>Turbocharged</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="volkswagen polo r wrc &#39;13 volkswagen world rally car: 2012-2016 6-speed sequential | turbocharged le maestros 2013" data-id="24">
+      <td class="carname">Volkswagen Polo R WRC &#39;13
+        
+        <div class="muted small">Le Maestros</div></td>
+      
+      <td class="num">2013</td>
+      <td class="num">315 bhp</td>
+      <td class="num">1200 kg</td>
+      <td class="num muted">3.81</td>
+      <td class="num small">1,597 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">6-Speed Sequential<br>Turbocharged</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+</tbody>
+  </table>
+</details>
+
+</div>
+</section>
+
+
+
+<section class="cls" id="c6">
+<h2>World Rally Car: 1997-2011 <span class="muted small" style="font-weight:400">13 cars</span></h2>
+<div class="card">
+
+
+<details class="notyet">
+  <summary>Not driven: 13 cars</summary>
+  <table class="cars"><colgroup><col><col style="width:52px"><col style="width:76px"><col style="width:76px"><col style="width:60px">
+    <col style="width:76px"><col style="width:150px"><col style="width:60px"></colgroup><thead><tr>
+    <th>Car</th><th class="num">Year</th><th class="num">Power</th><th class="num">Weight</th>
+    <th class="num" title="Weight ÷ power. Lower means quicker acceleration.">kg/hp</th>
+    <th class="num">Engine</th><th>Transmission / induction</th><th class="num">Runs</th>
+  </tr></thead>
+    <tbody>
+    <tr data-q="subaru impreza 1998 subaru world rally car: 1997-2011 6-speed h-pattern | turbocharged 1998" data-id="36">
+      <td class="carname">SUBARU Impreza 1998
+        
+        </td>
+      
+      <td class="num">1998</td>
+      <td class="num">300 bhp</td>
+      <td class="num">1230 kg</td>
+      <td class="num muted">4.10</td>
+      <td class="num small">1,994 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">6-Speed H-Pattern<br>Turbocharged</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="ford focus wrc &#39;99 ford world rally car: 1997-2011 6-speed sequential | turbocharged hard chargers 1999" data-id="28">
+      <td class="carname">Ford Focus WRC &#39;99
+        
+        <div class="muted small">Hard Chargers</div></td>
+      
+      <td class="num">1999</td>
+      <td class="num">300 bhp</td>
+      <td class="num">1230 kg</td>
+      <td class="num muted">4.10</td>
+      <td class="num small">1,998 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">6-Speed Sequential<br>Turbocharged</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="mitsubishi lancer evolution vi mitsubishi world rally car: 1997-2011 6-speed sequential | turbocharged 1999" data-id="32">
+      <td class="carname">Mitsubishi Lancer Evolution VI
+        
+        </td>
+      
+      <td class="num">1999</td>
+      <td class="num">300 bhp</td>
+      <td class="num">1230 kg</td>
+      <td class="num muted">4.10</td>
+      <td class="num small">1,998 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">6-Speed Sequential<br>Turbocharged</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="seat cordoba wrc seat world rally car: 1997-2011 6-speed sequential | turbocharged 1999" data-id="34">
+      <td class="carname">Seat Córdoba WRC
+        
+        </td>
+      
+      <td class="num">1999</td>
+      <td class="num">315 bhp</td>
+      <td class="num">1230 kg</td>
+      <td class="num muted">3.90</td>
+      <td class="num small">1,995 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">6-Speed Sequential<br>Turbocharged</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="ford focus rs rally 2001 ford world rally car: 1997-2011 6-speed sequential | turbocharged 2001" data-id="29">
+      <td class="carname">Ford Focus RS Rally 2001
+        
+        </td>
+      
+      <td class="num">2001</td>
+      <td class="num">300 bhp</td>
+      <td class="num">1230 kg</td>
+      <td class="num muted">4.10</td>
+      <td class="num small">1,998 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">6-Speed Sequential<br>Turbocharged</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="subaru impreza 2001 subaru world rally car: 1997-2011 6-speed sequential | turbocharged 2001" data-id="37">
+      <td class="carname">SUBARU Impreza 2001
+        
+        </td>
+      
+      <td class="num">2001</td>
+      <td class="num">300 bhp</td>
+      <td class="num">1230 kg</td>
+      <td class="num muted">4.10</td>
+      <td class="num small">1,998 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">6-Speed Sequential<br>Turbocharged</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="peugeot 206 rally peugeot world rally car: 1997-2011 5-speed sequential | turbocharged 2002" data-id="33">
+      <td class="carname">Peugeot 206 Rally
+        
+        </td>
+      
+      <td class="num">2002</td>
+      <td class="num">300 bhp</td>
+      <td class="num">1230 kg</td>
+      <td class="num muted">4.10</td>
+      <td class="num small">1,998 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">5-Speed Sequential<br>Turbocharged</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="citroen xsara wrc citroen world rally car: 1997-2011 6-speed sequential | turbocharged 2003" data-id="27">
+      <td class="carname">Citroën Xsara WRC
+        
+        </td>
+      
+      <td class="num">2003</td>
+      <td class="num">315 bhp</td>
+      <td class="num">1230 kg</td>
+      <td class="num muted">3.90</td>
+      <td class="num small">1,998 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">6-Speed Sequential<br>Turbocharged</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="skoda fabia wrc skoda world rally car: 1997-2011 6-speed sequential | turbocharged 2005" data-id="35">
+      <td class="carname">ŠKODA Fabia WRC
+        
+        </td>
+      
+      <td class="num">2005</td>
+      <td class="num">300 bhp</td>
+      <td class="num">1230 kg</td>
+      <td class="num muted">4.10</td>
+      <td class="num small">1,995 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">6-Speed Sequential<br>Turbocharged</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="ford focus rs rally 2008 ford world rally car: 1997-2011 5-speed sequential | turbocharged 2008" data-id="30">
+      <td class="carname">Ford Focus RS Rally 2008
+        
+        </td>
+      
+      <td class="num">2008</td>
+      <td class="num">315 bhp</td>
+      <td class="num">1230 kg</td>
+      <td class="num muted">3.90</td>
+      <td class="num small">1,998 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">5-Speed Sequential<br>Turbocharged</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="subaru impreza 2008 subaru world rally car: 1997-2011 6-speed sequential | turbocharged 2008" data-id="38">
+      <td class="carname">SUBARU Impreza 2008
+        
+        </td>
+      
+      <td class="num">2008</td>
+      <td class="num">300 bhp</td>
+      <td class="num">1230 kg</td>
+      <td class="num muted">4.10</td>
+      <td class="num small">1,994 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">6-Speed Sequential<br>Turbocharged</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="citroen c4 wrc citroen world rally car: 1997-2011 6-speed sequential | turbocharged 2010" data-id="26">
+      <td class="carname">Citroën C4 WRC
+        
+        </td>
+      
+      <td class="num">2010</td>
+      <td class="num">320 bhp</td>
+      <td class="num">1230 kg</td>
+      <td class="num muted">3.84</td>
+      <td class="num small">1,998 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">6-Speed Sequential<br>Turbocharged</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="mini countryman rally edition mini world rally car: 1997-2011 6-speed sequential | turbocharged 2011" data-id="31">
+      <td class="carname">MINI Countryman Rally Edition
+        
+        </td>
+      
+      <td class="num">2011</td>
+      <td class="num">310 bhp</td>
+      <td class="num">1200 kg</td>
+      <td class="num muted">3.87</td>
+      <td class="num small">1,598 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">6-Speed Sequential<br>Turbocharged</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+</tbody>
+  </table>
+</details>
+
+</div>
+</section>
+
+
+
+<section class="cls" id="c7">
+<h2>Rally2 <span class="muted small" style="font-weight:400">5 cars</span></h2>
+<div class="card">
+
+
+<details class="notyet">
+  <summary>Not driven: 5 cars</summary>
+  <table class="cars"><colgroup><col><col style="width:52px"><col style="width:76px"><col style="width:76px"><col style="width:60px">
+    <col style="width:76px"><col style="width:150px"><col style="width:60px"></colgroup><thead><tr>
+    <th>Car</th><th class="num">Year</th><th class="num">Power</th><th class="num">Weight</th>
+    <th class="num" title="Weight ÷ power. Lower means quicker acceleration.">kg/hp</th>
+    <th class="num">Engine</th><th>Transmission / induction</th><th class="num">Runs</th>
+  </tr></thead>
+    <tbody>
+    <tr data-q="peugeot 208 t16 r5 peugeot rally2 5-speed sequential | turbocharged 2015" data-id="40">
+      <td class="carname">Peugeot 208 T16 R5
+        
+        </td>
+      
+      <td class="num">2015</td>
+      <td class="num">280 bhp</td>
+      <td class="num">1200 kg</td>
+      <td class="num muted">4.29</td>
+      <td class="num small">1,598 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">5-Speed Sequential<br>Turbocharged</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="ford fiesta r5 mk7 evo 2 ford rally2 5-speed sequential | turbocharged 2017" data-id="39">
+      <td class="carname">Ford Fiesta R5 MK7 Evo 2
+        
+        </td>
+      
+      <td class="num">2017</td>
+      <td class="num">285 bhp</td>
+      <td class="num">1230 kg</td>
+      <td class="num muted">4.32</td>
+      <td class="num small">1,600 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">5-Speed Sequential<br>Turbocharged</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="volkswagen polo gti r5 volkswagen rally2 wrc2 5-speed sequential | turbocharged 2018" data-id="14">
+      <td class="carname">Volkswagen Polo GTI R5
+        <span class="muted small">(also in WRC2)</span>
+        </td>
+      
+      <td class="num">2018</td>
+      <td class="num">272 bhp</td>
+      <td class="num">1230 kg</td>
+      <td class="num muted">4.52</td>
+      <td class="num small">1,600 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">5-Speed Sequential<br>Turbocharged</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="skoda fabia rally2 evo skoda rally2 wrc2 5-speed sequential | turbocharged 2018" data-id="11">
+      <td class="carname">ŠKODA Fabia Rally2 Evo
+        <span class="muted small">(also in WRC2)</span>
+        </td>
+      
+      <td class="num">2018</td>
+      <td class="num">287 bhp</td>
+      <td class="num">1230 kg</td>
+      <td class="num muted">4.29</td>
+      <td class="num small">1,620 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">5-Speed Sequential<br>Turbocharged</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="skoda fabia rs rally2 skoda rally2 wrc2 5-speed sequential | turbocharged 2022" data-id="12">
+      <td class="carname">ŠKODA Fabia RS Rally2
+        <span class="muted small">(also in WRC2)</span>
+        </td>
+      
+      <td class="num">2022</td>
+      <td class="num">300 bhp</td>
+      <td class="num">1230 kg</td>
+      <td class="num muted">4.10</td>
+      <td class="num small">1,600 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">5-Speed Sequential<br>Turbocharged</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+</tbody>
+  </table>
+</details>
+
+</div>
+</section>
+
+
+
+<section class="cls" id="c8">
+<h2>Rally3 <span class="muted small" style="font-weight:400">2 cars</span></h2>
+<div class="card">
+
+
+<details class="notyet">
+  <summary>Not driven: 2 cars</summary>
+  <table class="cars"><colgroup><col><col style="width:52px"><col style="width:76px"><col style="width:76px"><col style="width:60px">
+    <col style="width:76px"><col style="width:150px"><col style="width:60px"></colgroup><thead><tr>
+    <th>Car</th><th class="num">Year</th><th class="num">Power</th><th class="num">Weight</th>
+    <th class="num" title="Weight ÷ power. Lower means quicker acceleration.">kg/hp</th>
+    <th class="num">Engine</th><th>Transmission / induction</th><th class="num">Runs</th>
+  </tr></thead>
+    <tbody>
+    <tr data-q="ford fiesta rally3 ford rally3 junior wrc 5-speed sequential | turbocharged 2022" data-id="16">
+      <td class="carname">Ford Fiesta Rally3
+        <span class="muted small">(also in Junior WRC)</span>
+        </td>
+      
+      <td class="num">2022</td>
+      <td class="num">235 bhp</td>
+      <td class="num">1210 kg</td>
+      <td class="num muted">5.15</td>
+      <td class="num small">1,497 cc<div class="muted">3 cylinders</div></td>
+      
+      <td class="small muted dt">5-Speed Sequential<br>Turbocharged</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="renault clio rally3 renault rally3 5-speed sequential | turbocharged hard chargers 2023" data-id="41">
+      <td class="carname">Renault Clio Rally3
+        
+        <div class="muted small">Hard Chargers</div></td>
+      
+      <td class="num">2023</td>
+      <td class="num">260 bhp</td>
+      <td class="num">1210 kg</td>
+      <td class="num muted">4.65</td>
+      <td class="num small">1,330 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">5-Speed Sequential<br>Turbocharged</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+</tbody>
+  </table>
+</details>
+
+</div>
+</section>
+
+
+
+<section class="cls" id="c9">
+<h2>Rally4 <span class="muted small" style="font-weight:400">7 cars · 1 run driven</span></h2>
+<div class="card">
+
+<table class="cars"><colgroup><col><col style="width:52px"><col style="width:76px"><col style="width:76px"><col style="width:60px">
+    <col style="width:76px"><col style="width:150px"><col style="width:60px"></colgroup><thead><tr>
+    <th>Car</th><th class="num">Year</th><th class="num">Power</th><th class="num">Weight</th>
+    <th class="num" title="Weight ÷ power. Lower means quicker acceleration.">kg/hp</th>
+    <th class="num">Engine</th><th>Transmission / induction</th><th class="num">Runs</th>
+  </tr></thead>
+  <tbody>
+    <tr data-q="ford fiesta mk8 rally4 ford rally4 5-speed sequential | turbocharged 2019" data-id="43">
+      <td class="carname">Ford Fiesta MK8 Rally4
+        
+        </td>
+      
+      <td class="num">2019</td>
+      <td class="num">210 bhp</td>
+      <td class="num">1080 kg</td>
+      <td class="num muted">5.14</td>
+      <td class="num small">999 cc<div class="muted">3 cylinders</div></td>
+      
+      <td class="small muted dt">5-Speed Sequential<br>Turbocharged</td>
+      
+      <td class="num"><a class="stage-link" href="/?car=Ford+Fiesta+MK8+Rally4">1 run</a></td>
+    </tr>
+</tbody>
+</table>
+
+
+<details class="notyet after">
+  <summary>Not driven: 6 cars</summary>
+  <table class="cars"><colgroup><col><col style="width:52px"><col style="width:76px"><col style="width:76px"><col style="width:60px">
+    <col style="width:76px"><col style="width:150px"><col style="width:60px"></colgroup><thead><tr>
+    <th>Car</th><th class="num">Year</th><th class="num">Power</th><th class="num">Weight</th>
+    <th class="num" title="Weight ÷ power. Lower means quicker acceleration.">kg/hp</th>
+    <th class="num">Engine</th><th>Transmission / induction</th><th class="num">Runs</th>
+  </tr></thead>
+    <tbody>
+    <tr data-q="citroen c2 r2 max citroen rally4 5-speed sequential | naturally aspirated le maestros 2009" data-id="42">
+      <td class="carname">Citroën C2 R2 Max
+        
+        <div class="muted small">Le Maestros</div></td>
+      
+      <td class="num">2009</td>
+      <td class="num">190 bhp</td>
+      <td class="num">1030 kg</td>
+      <td class="num muted">5.42</td>
+      <td class="num small">1,598 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">5-Speed Sequential<br>Naturally Aspirated</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="renault twingo ii renault rally4 5-speed sequential | naturally aspirated 2010" data-id="48">
+      <td class="carname">Renault Twingo II
+        
+        </td>
+      
+      <td class="num">2010</td>
+      <td class="num">160 bhp</td>
+      <td class="num">1030 kg</td>
+      <td class="num muted">6.44</td>
+      <td class="num small">1,598 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">5-Speed Sequential<br>Naturally Aspirated</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="opel adam r2 opel rally4 5-speed sequential | naturally aspirated 2013" data-id="44">
+      <td class="carname">Opel Adam R2
+        
+        </td>
+      
+      <td class="num">2013</td>
+      <td class="num">187 bhp</td>
+      <td class="num">1030 kg</td>
+      <td class="num muted">5.51</td>
+      <td class="num small">1,598 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">5-Speed Sequential<br>Naturally Aspirated</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="peugeot 208 rally4 peugeot rally4 5-speed sequential | turbocharged 2020" data-id="46">
+      <td class="carname">Peugeot 208 Rally4
+        
+        </td>
+      
+      <td class="num">2020</td>
+      <td class="num">208 bhp</td>
+      <td class="num">1080 kg</td>
+      <td class="num muted">5.19</td>
+      <td class="num small">1,199 cc<div class="muted">3 cylinders</div></td>
+      
+      <td class="small muted dt">5-Speed Sequential<br>Turbocharged</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="renault clio rally4 renault rally4 5-speed sequential | turbocharged hard chargers 2021" data-id="47">
+      <td class="carname">Renault Clio Rally4
+        
+        <div class="muted small">Hard Chargers</div></td>
+      
+      <td class="num">2021</td>
+      <td class="num">215 bhp</td>
+      <td class="num">1080 kg</td>
+      <td class="num muted">5.02</td>
+      <td class="num small">1,300 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">5-Speed Sequential<br>Turbocharged</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="opel corsa rally4 opel rally4 5-speed sequential | turbocharged hard chargers 2022" data-id="45">
+      <td class="carname">Opel Corsa Rally4
+        
+        <div class="muted small">Hard Chargers</div></td>
+      
+      <td class="num">2022</td>
+      <td class="num">212 bhp</td>
+      <td class="num">1080 kg</td>
+      <td class="num muted">5.09</td>
+      <td class="num small">1,199 cc<div class="muted">3 cylinders</div></td>
+      
+      <td class="small muted dt">5-Speed Sequential<br>Turbocharged</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+</tbody>
+  </table>
+</details>
+
+</div>
+</section>
+
+
+
+<section class="cls" id="c10">
+<h2>NR4/R4 <span class="muted small" style="font-weight:400">3 cars · 6 runs driven</span></h2>
+<div class="card">
+
+<table class="cars"><colgroup><col><col style="width:52px"><col style="width:76px"><col style="width:76px"><col style="width:60px">
+    <col style="width:76px"><col style="width:150px"><col style="width:60px"></colgroup><thead><tr>
+    <th>Car</th><th class="num">Year</th><th class="num">Power</th><th class="num">Weight</th>
+    <th class="num" title="Weight ÷ power. Lower means quicker acceleration.">kg/hp</th>
+    <th class="num">Engine</th><th>Transmission / induction</th><th class="num">Runs</th>
+  </tr></thead>
+  <tbody>
+    <tr data-q="subaru wrx sti nr4 subaru nr4/r4 5-speed h-pattern | turbocharged 2015" data-id="51">
+      <td class="carname">SUBARU WRX STI NR4
+        
+        </td>
+      
+      <td class="num">2015</td>
+      <td class="num">280 bhp</td>
+      <td class="num">1393 kg</td>
+      <td class="num muted">4.97</td>
+      <td class="num small">2,000 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">5-Speed H-Pattern<br>Turbocharged</td>
+      
+      <td class="num"><a class="stage-link" href="/?car=SUBARU+WRX+STI+NR4">6 runs</a></td>
+    </tr>
+</tbody>
+</table>
+
+
+<details class="notyet after">
+  <summary>Not driven: 2 cars</summary>
+  <table class="cars"><colgroup><col><col style="width:52px"><col style="width:76px"><col style="width:76px"><col style="width:60px">
+    <col style="width:76px"><col style="width:150px"><col style="width:60px"></colgroup><thead><tr>
+    <th>Car</th><th class="num">Year</th><th class="num">Power</th><th class="num">Weight</th>
+    <th class="num" title="Weight ÷ power. Lower means quicker acceleration.">kg/hp</th>
+    <th class="num">Engine</th><th>Transmission / induction</th><th class="num">Runs</th>
+  </tr></thead>
+    <tbody>
+    <tr data-q="mcrae r4 mcrae nr4/r4 6-speed sequential | naturally aspirated 2007" data-id="49">
+      <td class="carname">McRae R4
+        
+        </td>
+      
+      <td class="num">2007</td>
+      <td class="num">340 bhp</td>
+      <td class="num">1000 kg</td>
+      <td class="num muted">2.94</td>
+      <td class="num small">2,499 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">6-Speed Sequential<br>Naturally Aspirated</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="mitsubishi lancer evolution x mitsubishi nr4/r4 5-speed h-pattern | turbocharged 2013" data-id="50">
+      <td class="carname">Mitsubishi Lancer Evolution X
+        
+        </td>
+      
+      <td class="num">2013</td>
+      <td class="num">300 bhp</td>
+      <td class="num">1400 kg</td>
+      <td class="num muted">4.67</td>
+      <td class="num small">1,998 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">5-Speed H-Pattern<br>Turbocharged</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+</tbody>
+  </table>
+</details>
+
+</div>
+</section>
+
+
+
+<section class="cls" id="c11">
+<h2>S2000 <span class="muted small" style="font-weight:400">3 cars</span></h2>
+<div class="card">
+
+
+<details class="notyet">
+  <summary>Not driven: 3 cars</summary>
+  <table class="cars"><colgroup><col><col style="width:52px"><col style="width:76px"><col style="width:76px"><col style="width:60px">
+    <col style="width:76px"><col style="width:150px"><col style="width:60px"></colgroup><thead><tr>
+    <th>Car</th><th class="num">Year</th><th class="num">Power</th><th class="num">Weight</th>
+    <th class="num" title="Weight ÷ power. Lower means quicker acceleration.">kg/hp</th>
+    <th class="num">Engine</th><th>Transmission / induction</th><th class="num">Runs</th>
+  </tr></thead>
+    <tbody>
+    <tr data-q="fiat grande punto abarth s2000 fiat s2000 6-speed sequential | naturally aspirated 2007" data-id="52">
+      <td class="carname">Fiat Grande Punto Abarth S2000
+        
+        </td>
+      
+      <td class="num">2007</td>
+      <td class="num">270 bhp</td>
+      <td class="num">1200 kg</td>
+      <td class="num muted">4.44</td>
+      <td class="num small">1,997 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">6-Speed Sequential<br>Naturally Aspirated</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="opel corsa s2000 opel s2000 6-speed sequential | naturally aspirated 2009" data-id="53">
+      <td class="carname">Opel Corsa S2000
+        
+        </td>
+      
+      <td class="num">2009</td>
+      <td class="num">275 bhp</td>
+      <td class="num">1200 kg</td>
+      <td class="num muted">4.36</td>
+      <td class="num small">1,998 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">6-Speed Sequential<br>Naturally Aspirated</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="peugeot 207 s2000 peugeot s2000 6-speed sequential | naturally aspirated 2009" data-id="54">
+      <td class="carname">Peugeot 207 S2000
+        
+        </td>
+      
+      <td class="num">2009</td>
+      <td class="num">280 bhp</td>
+      <td class="num">1200 kg</td>
+      <td class="num muted">4.29</td>
+      <td class="num small">1,998 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">6-Speed Sequential<br>Naturally Aspirated</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+</tbody>
+  </table>
+</details>
+
+</div>
+</section>
+
+
+
+<section class="cls" id="c12">
+<h2>S1600 <span class="muted small" style="font-weight:400">5 cars</span></h2>
+<div class="card">
+
+
+<details class="notyet">
+  <summary>Not driven: 5 cars</summary>
+  <table class="cars"><colgroup><col><col style="width:52px"><col style="width:76px"><col style="width:76px"><col style="width:60px">
+    <col style="width:76px"><col style="width:150px"><col style="width:60px"></colgroup><thead><tr>
+    <th>Car</th><th class="num">Year</th><th class="num">Power</th><th class="num">Weight</th>
+    <th class="num" title="Weight ÷ power. Lower means quicker acceleration.">kg/hp</th>
+    <th class="num">Engine</th><th>Transmission / induction</th><th class="num">Runs</th>
+  </tr></thead>
+    <tbody>
+    <tr data-q="ford puma s1600 ford s1600 6-speed sequential | naturally aspirated 1998" data-id="57">
+      <td class="carname">Ford Puma S1600
+        
+        </td>
+      
+      <td class="num">1998</td>
+      <td class="num">210 bhp</td>
+      <td class="num">950 kg</td>
+      <td class="num muted">4.52</td>
+      <td class="num small">1,597 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">6-Speed Sequential<br>Naturally Aspirated</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="citroen saxo super 1600 citroen s1600 6-speed sequential | naturally aspirated 2000" data-id="56">
+      <td class="carname">Citroën Saxo Super 1600
+        
+        </td>
+      
+      <td class="num">2000</td>
+      <td class="num">210 bhp</td>
+      <td class="num">1000 kg</td>
+      <td class="num muted">4.76</td>
+      <td class="num small">1,596 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">6-Speed Sequential<br>Naturally Aspirated</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="peugeot 206 s1600 peugeot s1600 6-speed sequential | naturally aspirated le maestros 2001" data-id="58">
+      <td class="carname">Peugeot 206 S1600
+        
+        <div class="muted small">Le Maestros</div></td>
+      
+      <td class="num">2001</td>
+      <td class="num">215 bhp</td>
+      <td class="num">950 kg</td>
+      <td class="num muted">4.42</td>
+      <td class="num small">1,587 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">6-Speed Sequential<br>Naturally Aspirated</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="renault clio s1600 renault s1600 6-speed sequential | naturally aspirated 2002" data-id="59">
+      <td class="carname">Renault Clio S1600
+        
+        </td>
+      
+      <td class="num">2002</td>
+      <td class="num">220 bhp</td>
+      <td class="num">980 kg</td>
+      <td class="num muted">4.45</td>
+      <td class="num small">1,598 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">6-Speed Sequential<br>Naturally Aspirated</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="citroen c2 super 1600 citroen s1600 6-speed sequential | naturally aspirated 2003" data-id="55">
+      <td class="carname">Citroën C2 Super 1600
+        
+        </td>
+      
+      <td class="num">2003</td>
+      <td class="num">225 bhp</td>
+      <td class="num">1000 kg</td>
+      <td class="num muted">4.44</td>
+      <td class="num small">1,587 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">6-Speed Sequential<br>Naturally Aspirated</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+</tbody>
+  </table>
+</details>
+
+</div>
+</section>
+
+
+
+<section class="cls" id="c13">
+<h2>F2 Kit Car <span class="muted small" style="font-weight:400">7 cars</span></h2>
+<div class="card">
+
+
+<details class="notyet">
+  <summary>Not driven: 7 cars</summary>
+  <table class="cars"><colgroup><col><col style="width:52px"><col style="width:76px"><col style="width:76px"><col style="width:60px">
+    <col style="width:76px"><col style="width:150px"><col style="width:60px"></colgroup><thead><tr>
+    <th>Car</th><th class="num">Year</th><th class="num">Power</th><th class="num">Weight</th>
+    <th class="num" title="Weight ÷ power. Lower means quicker acceleration.">kg/hp</th>
+    <th class="num">Engine</th><th>Transmission / induction</th><th class="num">Runs</th>
+  </tr></thead>
+    <tbody>
+    <tr data-q="peugeot 306 maxi peugeot f2 kit car 6-speed sequential | naturally aspirated 1996" data-id="62">
+      <td class="carname">Peugeot 306 Maxi
+        
+        </td>
+      
+      <td class="num">1996</td>
+      <td class="num">300 bhp</td>
+      <td class="num">960 kg</td>
+      <td class="num muted">3.20</td>
+      <td class="num small">1,998 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">6-Speed Sequential<br>Naturally Aspirated</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="renault maxi megane renault f2 kit car 7-speed sequential | naturally aspirated 1996" data-id="63">
+      <td class="carname">Renault Maxi Mégane
+        
+        </td>
+      
+      <td class="num">1996</td>
+      <td class="num">278 bhp</td>
+      <td class="num">960 kg</td>
+      <td class="num muted">3.45</td>
+      <td class="num small">1,995 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">7-Speed Sequential<br>Naturally Aspirated</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="ford escort mk 6 maxi ford f2 kit car 6-speed sequential | naturally aspirated 1997" data-id="61">
+      <td class="carname">Ford Escort Mk 6 Maxi
+        
+        </td>
+      
+      <td class="num">1997</td>
+      <td class="num">280 bhp</td>
+      <td class="num">960 kg</td>
+      <td class="num muted">3.43</td>
+      <td class="num small">1,998 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">6-Speed Sequential<br>Naturally Aspirated</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="seat ibiza kit car seat f2 kit car 6-speed sequential | naturally aspirated 1997" data-id="64">
+      <td class="carname">Seat Ibiza Kit Car
+        
+        </td>
+      
+      <td class="num">1997</td>
+      <td class="num">260 bhp</td>
+      <td class="num">960 kg</td>
+      <td class="num muted">3.69</td>
+      <td class="num small">1,984 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">6-Speed Sequential<br>Naturally Aspirated</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="vauxhall astra rally car vauxhall f2 kit car 6-speed sequential | naturally aspirated 1998" data-id="65">
+      <td class="carname">Vauxhall Astra Rally Car
+        
+        </td>
+      
+      <td class="num">1998</td>
+      <td class="num">270 bhp</td>
+      <td class="num">1000 kg</td>
+      <td class="num muted">3.70</td>
+      <td class="num small">1,994 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">6-Speed Sequential<br>Naturally Aspirated</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="citroen xsara kit car citroen f2 kit car 6-speed sequential | naturally aspirated le maestros 1999" data-id="60">
+      <td class="carname">Citroën Xsara Kit Car
+        
+        <div class="muted small">Le Maestros</div></td>
+      
+      <td class="num">1999</td>
+      <td class="num">280 bhp</td>
+      <td class="num">960 kg</td>
+      <td class="num muted">3.43</td>
+      <td class="num small">1,998 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">6-Speed Sequential<br>Naturally Aspirated</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="volkswagen golf iv kit car volkswagen f2 kit car 6-speed sequential | naturally aspirated 1999" data-id="66">
+      <td class="carname">Volkswagen Golf IV Kit Car
+        
+        </td>
+      
+      <td class="num">1999</td>
+      <td class="num">270 bhp</td>
+      <td class="num">980 kg</td>
+      <td class="num muted">3.63</td>
+      <td class="num small">1,995 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">6-Speed Sequential<br>Naturally Aspirated</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+</tbody>
+  </table>
+</details>
+
+</div>
+</section>
+
+
+
+<section class="cls" id="c14">
+<h2>Group A <span class="muted small" style="font-weight:400">5 cars · 3 runs driven</span></h2>
+<div class="card">
+
+<table class="cars"><colgroup><col><col style="width:52px"><col style="width:76px"><col style="width:76px"><col style="width:60px">
+    <col style="width:76px"><col style="width:150px"><col style="width:60px"></colgroup><thead><tr>
+    <th>Car</th><th class="num">Year</th><th class="num">Power</th><th class="num">Weight</th>
+    <th class="num" title="Weight ÷ power. Lower means quicker acceleration.">kg/hp</th>
+    <th class="num">Engine</th><th>Transmission / induction</th><th class="num">Runs</th>
+  </tr></thead>
+  <tbody>
+    <tr data-q="subaru impreza 1995 subaru group a 6-speed h-pattern | turbocharged 1994" data-id="70">
+      <td class="carname">SUBARU Impreza 1995
+        
+        </td>
+      
+      <td class="num">1994</td>
+      <td class="num">320 bhp</td>
+      <td class="num">1230 kg</td>
+      <td class="num muted">3.84</td>
+      <td class="num small">1,994 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">6-Speed H-Pattern<br>Turbocharged</td>
+      
+      <td class="num"><a class="stage-link" href="/?car=SUBARU+Impreza+1995">3 runs</a></td>
+    </tr>
+</tbody>
+</table>
+
+
+<details class="notyet after">
+  <summary>Not driven: 4 cars</summary>
+  <table class="cars"><colgroup><col><col style="width:52px"><col style="width:76px"><col style="width:76px"><col style="width:60px">
+    <col style="width:76px"><col style="width:150px"><col style="width:60px"></colgroup><thead><tr>
+    <th>Car</th><th class="num">Year</th><th class="num">Power</th><th class="num">Weight</th>
+    <th class="num" title="Weight ÷ power. Lower means quicker acceleration.">kg/hp</th>
+    <th class="num">Engine</th><th>Transmission / induction</th><th class="num">Runs</th>
+  </tr></thead>
+    <tbody>
+    <tr data-q="mitsubishi galant vr4 mitsubishi group a 5-speed h-pattern | turbocharged 1988" data-id="69">
+      <td class="carname">Mitsubishi Galant VR4
+        
+        </td>
+      
+      <td class="num">1988</td>
+      <td class="num">300 bhp</td>
+      <td class="num">1270 kg</td>
+      <td class="num muted">4.23</td>
+      <td class="num small">1,997 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">5-Speed H-Pattern<br>Turbocharged</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="lancia delta hf integrale lancia group a 6-speed h-pattern | turbocharged 1992" data-id="68">
+      <td class="carname">Lancia Delta HF Integrale
+        
+        </td>
+      
+      <td class="num">1992</td>
+      <td class="num">330 bhp</td>
+      <td class="num">1150 kg</td>
+      <td class="num muted">3.48</td>
+      <td class="num small">1,995 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">6-Speed H-Pattern<br>Turbocharged</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="subaru legacy rs subaru group a 6-speed h-pattern | turbocharged 1992" data-id="71">
+      <td class="carname">SUBARU Legacy RS
+        
+        </td>
+      
+      <td class="num">1992</td>
+      <td class="num">300 bhp</td>
+      <td class="num">1150 kg</td>
+      <td class="num muted">3.83</td>
+      <td class="num small">1,994 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">6-Speed H-Pattern<br>Turbocharged</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="ford escort rs cosworth ford group a 7-speed h-pattern | turbocharged 1993" data-id="67">
+      <td class="carname">Ford Escort RS Cosworth
+        
+        </td>
+      
+      <td class="num">1993</td>
+      <td class="num">310 bhp</td>
+      <td class="num">1220 kg</td>
+      <td class="num muted">3.94</td>
+      <td class="num small">1,993 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">7-Speed H-Pattern<br>Turbocharged</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+</tbody>
+  </table>
+</details>
+
+</div>
+</section>
+
+
+
+<section class="cls" id="c15">
+<h2>Group B (4WD) <span class="muted small" style="font-weight:400">5 cars</span></h2>
+<div class="card">
+
+
+<details class="notyet">
+  <summary>Not driven: 5 cars</summary>
+  <table class="cars"><colgroup><col><col style="width:52px"><col style="width:76px"><col style="width:76px"><col style="width:60px">
+    <col style="width:76px"><col style="width:150px"><col style="width:60px"></colgroup><thead><tr>
+    <th>Car</th><th class="num">Year</th><th class="num">Power</th><th class="num">Weight</th>
+    <th class="num" title="Weight ÷ power. Lower means quicker acceleration.">kg/hp</th>
+    <th class="num">Engine</th><th>Transmission / induction</th><th class="num">Runs</th>
+  </tr></thead>
+    <tbody>
+    <tr data-q="audi sport quattro s1 (e2) audi group b (4wd) 5-speed h-pattern | turbocharged 1986" data-id="72">
+      <td class="carname">Audi Sport quattro S1 (E2)
+        
+        </td>
+      
+      <td class="num">1986</td>
+      <td class="num">476 bhp</td>
+      <td class="num">1090 kg</td>
+      <td class="num muted">2.29</td>
+      <td class="num small">2,110 cc<div class="muted">5 cylinders</div></td>
+      
+      <td class="small muted dt">5-Speed H-Pattern<br>Turbocharged</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="ford rs200 ford group b (4wd) 5-speed h-pattern | turbocharged 1986" data-id="73">
+      <td class="carname">Ford RS200
+        
+        </td>
+      
+      <td class="num">1986</td>
+      <td class="num">450 bhp</td>
+      <td class="num">1050 kg</td>
+      <td class="num muted">2.33</td>
+      <td class="num small">1,803 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">5-Speed H-Pattern<br>Turbocharged</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="lancia delta s4 lancia group b (4wd) 5-speed h-pattern | turbocharged/supercharged 1986" data-id="74">
+      <td class="carname">Lancia Delta S4
+        
+        </td>
+      
+      <td class="num">1986</td>
+      <td class="num">460 bhp</td>
+      <td class="num">1000 kg</td>
+      <td class="num muted">2.17</td>
+      <td class="num small">1,759 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">5-Speed H-Pattern<br>Turbocharged/Supercharged</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="mg metro 6r4 mg group b (4wd) 5-speed h-pattern | naturally aspirated 1986" data-id="75">
+      <td class="carname">MG Metro 6R4
+        
+        </td>
+      
+      <td class="num">1986</td>
+      <td class="num">410 bhp</td>
+      <td class="num">1040 kg</td>
+      <td class="num muted">2.54</td>
+      <td class="num small">2,991 cc<div class="muted">6 cylinders</div></td>
+      
+      <td class="small muted dt">5-Speed H-Pattern<br>Naturally Aspirated</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="peugeot 205 t16 evo 2 peugeot group b (4wd) 5-speed h-pattern | turbocharged 1986" data-id="76">
+      <td class="carname">Peugeot 205 T16 Evo 2
+        
+        </td>
+      
+      <td class="num">1986</td>
+      <td class="num">500 bhp</td>
+      <td class="num">1000 kg</td>
+      <td class="num muted">2.00</td>
+      <td class="num small">1,775 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">5-Speed H-Pattern<br>Turbocharged</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+</tbody>
+  </table>
+</details>
+
+</div>
+</section>
+
+
+
+<section class="cls" id="c16">
+<h2>Group B (RWD) <span class="muted small" style="font-weight:400">4 cars</span></h2>
+<div class="card">
+
+
+<details class="notyet">
+  <summary>Not driven: 4 cars</summary>
+  <table class="cars"><colgroup><col><col style="width:52px"><col style="width:76px"><col style="width:76px"><col style="width:60px">
+    <col style="width:76px"><col style="width:150px"><col style="width:60px"></colgroup><thead><tr>
+    <th>Car</th><th class="num">Year</th><th class="num">Power</th><th class="num">Weight</th>
+    <th class="num" title="Weight ÷ power. Lower means quicker acceleration.">kg/hp</th>
+    <th class="num">Engine</th><th>Transmission / induction</th><th class="num">Runs</th>
+  </tr></thead>
+    <tbody>
+    <tr data-q="bmw m1 procar rally bmw group b (rwd) 5-speed h-pattern | naturally aspirated 1982" data-id="77">
+      <td class="carname">BMW M1 Procar Rally
+        
+        </td>
+      
+      <td class="num">1982</td>
+      <td class="num">430 bhp</td>
+      <td class="num">1150 kg</td>
+      <td class="num muted">2.67</td>
+      <td class="num small">3,453 cc<div class="muted">6 cylinders</div></td>
+      
+      <td class="small muted dt">5-Speed H-Pattern<br>Naturally Aspirated</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="lancia 037 evo 2 lancia group b (rwd) 5-speed h-pattern | supercharged 1984" data-id="78">
+      <td class="carname">Lancia 037 Evo 2
+        
+        </td>
+      
+      <td class="num">1984</td>
+      <td class="num">330 bhp</td>
+      <td class="num">960 kg</td>
+      <td class="num muted">2.91</td>
+      <td class="num small">2,111 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">5-Speed H-Pattern<br>Supercharged</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="porsche 911 sc rs porsche group b (rwd) 5-speed h-pattern | naturally aspirated 1984" data-id="80">
+      <td class="carname">Porsche 911 SC RS
+        
+        </td>
+      
+      <td class="num">1984</td>
+      <td class="num">290 bhp</td>
+      <td class="num">960 kg</td>
+      <td class="num muted">3.31</td>
+      <td class="num small">2,994 cc<div class="muted">6 cylinders</div></td>
+      
+      <td class="small muted dt">5-Speed H-Pattern<br>Naturally Aspirated</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="opel manta 400 opel group b (rwd) 5-speed h-pattern | naturally aspirated 1986" data-id="79">
+      <td class="carname">Opel Manta 400
+        
+        </td>
+      
+      <td class="num">1986</td>
+      <td class="num">280 bhp</td>
+      <td class="num">990 kg</td>
+      <td class="num muted">3.54</td>
+      <td class="num small">2,410 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">5-Speed H-Pattern<br>Naturally Aspirated</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+</tbody>
+  </table>
+</details>
+
+</div>
+</section>
+
+
+
+<section class="cls" id="c17">
+<h2>H3 (RWD) <span class="muted small" style="font-weight:400">6 cars</span></h2>
+<div class="card">
+
+
+<details class="notyet">
+  <summary>Not driven: 6 cars</summary>
+  <table class="cars"><colgroup><col><col style="width:52px"><col style="width:76px"><col style="width:76px"><col style="width:60px">
+    <col style="width:76px"><col style="width:150px"><col style="width:60px"></colgroup><thead><tr>
+    <th>Car</th><th class="num">Year</th><th class="num">Power</th><th class="num">Weight</th>
+    <th class="num" title="Weight ÷ power. Lower means quicker acceleration.">kg/hp</th>
+    <th class="num">Engine</th><th>Transmission / induction</th><th class="num">Runs</th>
+  </tr></thead>
+    <tbody>
+    <tr data-q="lancia stratos lancia h3 (rwd) 5-speed h-pattern | naturally aspirated 1974" data-id="84">
+      <td class="carname">Lancia Stratos
+        
+        </td>
+      
+      <td class="num">1974</td>
+      <td class="num">265 bhp</td>
+      <td class="num">900 kg</td>
+      <td class="num muted">3.40</td>
+      <td class="num small">2,418 cc<div class="muted">6 cylinders</div></td>
+      
+      <td class="small muted dt">5-Speed H-Pattern<br>Naturally Aspirated</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="renault 5 turbo renault h3 (rwd) 5-speed h-pattern | turbocharged 1983" data-id="86">
+      <td class="carname">Renault 5 Turbo
+        
+        </td>
+      
+      <td class="num">1983</td>
+      <td class="num">270 bhp</td>
+      <td class="num">970 kg</td>
+      <td class="num muted">3.59</td>
+      <td class="num small">1,527 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">5-Speed H-Pattern<br>Turbocharged</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="opel ascona 400 opel h3 (rwd) 5-speed h-pattern | naturally aspirated 1984" data-id="85">
+      <td class="carname">Opel Ascona 400
+        
+        </td>
+      
+      <td class="num">1984</td>
+      <td class="num">255 bhp</td>
+      <td class="num">1100 kg</td>
+      <td class="num muted">4.31</td>
+      <td class="num small">2,410 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">5-Speed H-Pattern<br>Naturally Aspirated</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="bmw m3 evo rally bmw h3 (rwd) 6-speed h-pattern | naturally aspirated 1988" data-id="81">
+      <td class="carname">BMW M3 Evo Rally
+        
+        </td>
+      
+      <td class="num">1988</td>
+      <td class="num">280 bhp</td>
+      <td class="num">1035 kg</td>
+      <td class="num muted">3.70</td>
+      <td class="num small">2,302 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">6-Speed H-Pattern<br>Naturally Aspirated</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="ford sierra cosworth rs500 ford h3 (rwd) 5-speed h-pattern | turbocharged 1989" data-id="83">
+      <td class="carname">Ford Sierra Cosworth RS500
+        
+        </td>
+      
+      <td class="num">1989</td>
+      <td class="num">315 bhp</td>
+      <td class="num">1175 kg</td>
+      <td class="num muted">3.73</td>
+      <td class="num small">1,993 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">5-Speed H-Pattern<br>Turbocharged</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="ford escort mk2 mcrae motorsport ford h3 (rwd) 6-speed sequential | naturally aspirated 2003" data-id="82">
+      <td class="carname">Ford Escort MK2 McRae Motorsport
+        
+        </td>
+      
+      <td class="num">2003</td>
+      <td class="num">335 bhp</td>
+      <td class="num">900 kg</td>
+      <td class="num muted">2.69</td>
+      <td class="num small">2,499 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">6-Speed Sequential<br>Naturally Aspirated</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+</tbody>
+  </table>
+</details>
+
+</div>
+</section>
+
+
+
+<section class="cls" id="c18">
+<h2>H2 (RWD) <span class="muted small" style="font-weight:400">7 cars</span></h2>
+<div class="card">
+
+
+<details class="notyet">
+  <summary>Not driven: 7 cars</summary>
+  <table class="cars"><colgroup><col><col style="width:52px"><col style="width:76px"><col style="width:76px"><col style="width:60px">
+    <col style="width:76px"><col style="width:150px"><col style="width:60px"></colgroup><thead><tr>
+    <th>Car</th><th class="num">Year</th><th class="num">Power</th><th class="num">Weight</th>
+    <th class="num" title="Weight ÷ power. Lower means quicker acceleration.">kg/hp</th>
+    <th class="num">Engine</th><th>Transmission / induction</th><th class="num">Runs</th>
+  </tr></thead>
+    <tbody>
+    <tr data-q="ford escort rs 1600 mk1 ford h2 (rwd) 5-speed h-pattern | naturally aspirated hard chargers 1972" data-id="90">
+      <td class="carname">Ford Escort RS 1600 MK1
+        
+        <div class="muted small">Hard Chargers</div></td>
+      
+      <td class="num">1972</td>
+      <td class="num">230 bhp</td>
+      <td class="num">1027 kg</td>
+      <td class="num muted">4.47</td>
+      <td class="num small">1,993 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">5-Speed H-Pattern<br>Naturally Aspirated</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="alpine renault a110 1600 s alpine h2 (rwd) 5-speed h-pattern | naturally aspirated 1973" data-id="87">
+      <td class="carname">Alpine Renault A110 1600 S
+        
+        </td>
+      
+      <td class="num">1973</td>
+      <td class="num">162 bhp</td>
+      <td class="num">700 kg</td>
+      <td class="num muted">4.32</td>
+      <td class="num small">1,596 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">5-Speed H-Pattern<br>Naturally Aspirated</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="opel kadett c gt/e opel h2 (rwd) 5-speed h-pattern | naturally aspirated 1975" data-id="92">
+      <td class="carname">Opel Kadett C GT/E
+        
+        </td>
+      
+      <td class="num">1975</td>
+      <td class="num">240 bhp</td>
+      <td class="num">960 kg</td>
+      <td class="num muted">4.00</td>
+      <td class="num small">1,996 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">5-Speed H-Pattern<br>Naturally Aspirated</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="fiat 131 abarth rally fiat h2 (rwd) 5-speed h-pattern | naturally aspirated 1976" data-id="88">
+      <td class="carname">Fiat 131 Abarth Rally
+        
+        </td>
+      
+      <td class="num">1976</td>
+      <td class="num">230 bhp</td>
+      <td class="num">980 kg</td>
+      <td class="num muted">4.26</td>
+      <td class="num small">1,995 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">5-Speed H-Pattern<br>Naturally Aspirated</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="ford escort mk2 ford h2 (rwd) 5-speed h-pattern | naturally aspirated 1977" data-id="89">
+      <td class="carname">Ford Escort MK2
+        
+        </td>
+      
+      <td class="num">1977</td>
+      <td class="num">260 bhp</td>
+      <td class="num">1000 kg</td>
+      <td class="num muted">3.85</td>
+      <td class="num small">1,840 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">5-Speed H-Pattern<br>Naturally Aspirated</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="hillman avenger hillman h2 (rwd) 5-speed h-pattern | naturally aspirated 1979" data-id="91">
+      <td class="carname">Hillman Avenger
+        
+        </td>
+      
+      <td class="num">1979</td>
+      <td class="num">220 bhp</td>
+      <td class="num">850 kg</td>
+      <td class="num muted">3.86</td>
+      <td class="num small">1,986 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">5-Speed H-Pattern<br>Naturally Aspirated</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="talbot sunbeam lotus talbot h2 (rwd) 5-speed h-pattern | naturally aspirated 1979" data-id="93">
+      <td class="carname">Talbot Sunbeam Lotus
+        
+        </td>
+      
+      <td class="num">1979</td>
+      <td class="num">245 bhp</td>
+      <td class="num">1015 kg</td>
+      <td class="num muted">4.14</td>
+      <td class="num small">2,174 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">5-Speed H-Pattern<br>Naturally Aspirated</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+</tbody>
+  </table>
+</details>
+
+</div>
+</section>
+
+
+
+<section class="cls" id="c19">
+<h2>H2 (FWD) <span class="muted small" style="font-weight:400">3 cars</span></h2>
+<div class="card">
+
+
+<details class="notyet">
+  <summary>Not driven: 3 cars</summary>
+  <table class="cars"><colgroup><col><col style="width:52px"><col style="width:76px"><col style="width:76px"><col style="width:60px">
+    <col style="width:76px"><col style="width:150px"><col style="width:60px"></colgroup><thead><tr>
+    <th>Car</th><th class="num">Year</th><th class="num">Power</th><th class="num">Weight</th>
+    <th class="num" title="Weight ÷ power. Lower means quicker acceleration.">kg/hp</th>
+    <th class="num">Engine</th><th>Transmission / induction</th><th class="num">Runs</th>
+  </tr></thead>
+    <tbody>
+    <tr data-q="volkswagen golf gti volkswagen h2 (fwd) 5-speed h-pattern | naturally aspirated 1986" data-id="96">
+      <td class="carname">Volkswagen Golf GTI
+        
+        </td>
+      
+      <td class="num">1986</td>
+      <td class="num">195 bhp</td>
+      <td class="num">960 kg</td>
+      <td class="num muted">4.92</td>
+      <td class="num small">1,781 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">5-Speed H-Pattern<br>Naturally Aspirated</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="peugeot 309 gti peugeot h2 (fwd) 5-speed h-pattern | naturally aspirated 1988" data-id="95">
+      <td class="carname">Peugeot 309 GTI
+        
+        </td>
+      
+      <td class="num">1988</td>
+      <td class="num">140 bhp</td>
+      <td class="num">870 kg</td>
+      <td class="num muted">6.21</td>
+      <td class="num small">1,905 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">5-Speed H-Pattern<br>Naturally Aspirated</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="peugeot 205 gti peugeot h2 (fwd) 5-speed h-pattern | naturally aspirated 1991" data-id="94">
+      <td class="carname">Peugeot 205 GTI
+        
+        </td>
+      
+      <td class="num">1991</td>
+      <td class="num">175 bhp</td>
+      <td class="num">875 kg</td>
+      <td class="num muted">5.00</td>
+      <td class="num small">1,905 cc<div class="muted">4 cylinders</div></td>
+      
+      <td class="small muted dt">5-Speed H-Pattern<br>Naturally Aspirated</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+</tbody>
+  </table>
+</details>
+
+</div>
+</section>
+
+
+
+<section class="cls" id="c20">
+<h2>H1 (FWD) <span class="muted small" style="font-weight:400">3 cars</span></h2>
+<div class="card">
+
+
+<details class="notyet">
+  <summary>Not driven: 3 cars</summary>
+  <table class="cars"><colgroup><col><col style="width:52px"><col style="width:76px"><col style="width:76px"><col style="width:60px">
+    <col style="width:76px"><col style="width:150px"><col style="width:60px"></colgroup><thead><tr>
+    <th>Car</th><th class="num">Year</th><th class="num">Power</th><th class="num">Weight</th>
+    <th class="num" title="Weight ÷ power. Lower means quicker acceleration.">kg/hp</th>
+    <th class="num">Engine</th><th>Transmission / induction</th><th class="num">Runs</th>
+  </tr></thead>
+    <tbody>
+    <tr data-q="lancia fulvia hf lancia h1 (fwd)" data-id="97">
+      <td class="carname">Lancia Fulvia HF
+        
+        </td>
+      
+      <td class="num">—</td>
+      <td class="num">—</td>
+      <td class="num">—</td>
+      <td class="num muted">—</td>
+      <td class="num small">—</td>
+      
+      <td class="small muted dt">—</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="mini cooper s mini h1 (fwd)" data-id="98">
+      <td class="carname">MINI Cooper S
+        
+        </td>
+      
+      <td class="num">—</td>
+      <td class="num">—</td>
+      <td class="num">—</td>
+      <td class="num muted">—</td>
+      <td class="num small">—</td>
+      
+      <td class="small muted dt">—</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+
+    <tr data-q="vauxhall nova sport vauxhall h1 (fwd)" data-id="99">
+      <td class="carname">Vauxhall Nova Sport
+        
+        </td>
+      
+      <td class="num">—</td>
+      <td class="num">—</td>
+      <td class="num">—</td>
+      <td class="num muted">—</td>
+      <td class="num small">—</td>
+      
+      <td class="small muted dt">—</td>
+      
+      <td class="num"><span class="small muted">Not driven</span></td>
+    </tr>
+</tbody>
+  </table>
+</details>
+
+</div>
+</section>
+
+<p class="muted" id="none" style="padding:24px 0" hidden>No cars match. You can search by part of the name (e.g. &#34;yaris&#34;), manufacturer or class.</p>
+
+<script>
+const q = document.getElementById("q");
+const total = new Set([...document.querySelectorAll("tr[data-q]")].map(tr => tr.dataset.id)).size;
+function apply() {
+  const words = foldWords(q.value);
+  const hits = new Set();
+  document.querySelectorAll("section.cls").forEach(sec => {
+    let n = 0;
+    sec.querySelectorAll("table.cars").forEach(t => {
+      let m = 0;
+      t.querySelectorAll("tr[data-q]").forEach(tr => {
+        const hit = words.every(w => tr.dataset.q.includes(w));
+        tr.hidden = !hit;
+        if (hit) { m++; hits.add(tr.dataset.id); }
+      });
+      // 当たりの無い表は見出しごと隠す。たたんだ欄は、探している間だけ当たりがあれば開く
+      const det = t.closest("details");
+      if (det) { det.hidden = m === 0; if (words.length) det.open = m > 0; else det.open = false; }
+      else { t.hidden = m === 0; const d2 = sec.querySelector("details.after"); if (d2) d2.classList.toggle("solo", m === 0); }
+      n += m;
+    });
+    sec.hidden = n === 0;
+    const pill = document.querySelector(`.pill[data-r="${sec.id}"]`);
+    if (pill) pill.hidden = n === 0;
+  });
+  document.getElementById("count").textContent = words.length ? `${hits.size} / ${total} cars` : "";
+  document.getElementById("none").hidden = hits.size > 0;
+  history.replaceState(null, "", words.length ? "?q=" + encodeURIComponent(q.value) : location.pathname);
+}
+q.addEventListener("input", apply);
+q.addEventListener("keydown", e => { if (e.key === "Escape") { q.value = ""; apply(); } });
+const init = new URLSearchParams(location.search).get("q");
+if (init) { q.value = init; apply(); }
+</script>
+
+</main>
+</body>
+</html>

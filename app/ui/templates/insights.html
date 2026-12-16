@@ -1,0 +1,252 @@
+{% extends "base.html" %}
+{% from "_chart.html" import chart_styles, verdict, chart_script %}
+{% block title %}{{ t("insights-title") }}{% endblock %}
+{% block head %}
+<style>
+{{ chart_styles() }}
+.chart .rowlabel { fill: var(--text-primary); font-size: 13px; }
+section.block { margin-top: 28px; }
+section.block h2 { font-size: 18px; margin: 0 0 4px; }
+section.block .lead { margin: 0 0 12px; color: var(--text-secondary); }
+.legend svg { width: 14px; height: 14px; display: inline-block; vertical-align: middle; margin-right: 4px; }
+table.top td, table.top th { padding: 6px 10px; }
+.toc { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0 0; }
+.toc a { padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; text-decoration: none; font-size: 13px; background: var(--surface-1); }
+.toc a:hover { border-color: var(--accent); }
+section.block { scroll-margin-top: 12px; }
+.filterbar { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; margin: 0 0 10px; font-size: 13px; }
+.filterbar .grp { display: flex; gap: 4px; align-items: center; }
+.filterbar button { font-size: 13px; padding: 3px 12px; border-radius: 999px; cursor: pointer; }
+.filterbar button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+table.drill td { vertical-align: middle; }
+table.drill .meter { display: inline-block; width: 70px; height: 8px; background: var(--surface-2); border-radius: 4px; vertical-align: middle; margin-left: 6px; overflow: hidden; }
+table.drill .meter i { display: block; height: 100%; background: var(--series-2); }
+table.drill .feat { white-space: nowrap; }
+table.cmp td.weak { font-weight: 700; box-shadow: inset 3px 0 0 var(--accent); }
+.filterbar button:disabled { opacity: .45; cursor: not-allowed; }
+</style>
+{% endblock %}
+{% block body %}
+<h1>{{ t("insights-title") }}</h1>
+<p class="sub">{{ t("insights-sub-1", combos=d.n_combos, runs=d.n_runs) }}
+  {{ t("insights-sub-2") }}</p>
+<nav class="toc">
+  <a href="#weak">{{ t("insights-toc-weak") }}</a><a href="#drill">{{ t("insights-toc-drill") }}</a><a href="#priority">{{ t("insights-toc-priority") }}</a><a href="#learning">{{ t("insights-toc-learning") }}</a><a href="#tod">{{ t("insights-toc-tod") }}</a>
+</nav>
+
+{# 1. 弱点の傾向 #}
+<section class="block" id="weak">
+<h2>{{ t("insights-weak-heading") }}</h2>
+<p class="lead">{{ t("insights-weak-lead") }}</p>
+{% if no_pacenotes %}<p class="small muted" data-tauri-only>{{ t("insights-no-pacenotes") }} <a href="{{ url_for('import_page') }}">{{ t("base-nav-import") }}</a></p>{% endif %}
+{% if d.weak %}
+{# 路面の切り替え: 全体と路面ごと。数が足りない路面は押せない(理由を添える) #}
+<div class="filterbar" id="weak-switch" role="tablist">
+  <span class="muted">{{ t("insights-surface-label") }}</span>
+  <button type="button" data-p="all" aria-pressed="true">{{ t("insights-all-surfaces", n=d.weak.n_combos) }}</button>
+  {% for sf in d.weak.surfaces %}
+  <button type="button" data-p="s{{ loop.index }}" aria-pressed="false" {% if not sf.result %}disabled title="{{ t("insights-surface-few", n=sf.n_combos, min=d.min_surface) }}"{% endif %}>{{ t("insights-surface-button", name=sf.label, n=sf.n_combos) }}</button>
+  {% endfor %}
+</div>
+<div class="weak-panel" data-p="all">
+{{ verdict(d.weak.verdict) }}
+<div class="card pad chart"><div class="chart-wrap">{{ d.weak.svg|safe }}<div class="tip"></div></div></div>
+</div>
+{% for sf in d.weak.surfaces %}{% if sf.result %}
+<div class="weak-panel" data-p="s{{ loop.index }}" hidden>
+{{ verdict(sf.result.verdict) }}
+<div class="card pad chart"><div class="chart-wrap">{{ sf.result.svg|safe }}<div class="tip"></div></div></div>
+</div>
+{% endif %}{% endfor %}
+<div class="small muted" style="margin-top:6px">
+    {{ t("insights-weak-method-1") }}
+    {{ t("insights-weak-method-2", min=d.min_weak, combos=d.weak.n_combos, runs=d.weak.n_runs) }}
+    {{ t("insights-weak-method-3") }}
+    {{ t("insights-weak-method-4") }}
+    {{ t("insights-weak-method-5") }}</div>
+
+{# 路面ごとの比較表 #}
+<h3 style="font-size:15px; margin:18px 0 8px">{{ t("insights-compare-heading") }}</h3>
+<div class="card" style="overflow-x:auto">
+<table class="cmp">
+  <thead><tr><th>{{ t("insights-cmp-kind") }}</th>{% for name, n in d.weak.compare.cols %}<th class="num">{{ name }}<div class="muted small" style="font-weight:400">{{ t("insights-combos-unit", n=n) }}</div></th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for row in d.weak.compare.rows %}
+    <tr><td>{{ row.name }}</td>
+    {% for c in row.cells %}
+      {% if c is none %}<td class="num muted">—</td>
+      {% elif not c.enough %}<td class="num muted" title="{{ t("insights-cell-few", n=c.n, stages=c.stages) }}">{{ "%.2f"|format(c.ratio) }}<div class="small">{{ t("insights-few") }}</div></td>
+      {% else %}<td class="num{% if c.weak %} weak{% endif %}" title="{{ t("insights-cell-range", lo="%.2f"|format(c.lo), hi="%.2f"|format(c.hi), n=c.n, stages=c.stages) }}">{{ "%.2f"|format(c.ratio) }}{% if c.weak %}<div><span class="badge">{{ t("insights-weak-badge") }}</span></div>{% elif c.strong %}<div class="small muted">{{ t("insights-strong") }}</div>{% endif %}</td>{% endif %}
+    {% endfor %}</tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="small muted">{{ t("insights-cmp-note-1") }}
+  {{ t("insights-cmp-note-2", min=d.min_surface) }}</p>
+{% else %}
+<div class="card pad muted">{{ t("insights-weak-few", min=d.min_weak) }}</div>
+{% endif %}
+</section>
+
+{# 弱点を鍛えるステージ(未走行も) #}
+<section class="block" id="drill">
+<h2>{{ t("insights-drill-heading") }}</h2>
+<p class="lead">{{ t("insights-drill-lead") }}</p>
+{% if d.drill %}
+{{ verdict(d.drill.verdict) }}
+<div class="filterbar" id="drill-filter">
+  <span class="grp"><span class="muted">{{ t("insights-filter-run") }}</span>
+    <button type="button" data-k="run" data-v="" aria-pressed="true">{{ t("insights-filter-all") }}</button>
+    <button type="button" data-k="run" data-v="0" aria-pressed="false">{{ t("insights-filter-unrun") }}</button>
+    <button type="button" data-k="run" data-v="1" aria-pressed="false">{{ t("insights-filter-ran") }}</button></span>
+  <span class="grp"><span class="muted">{{ t("insights-surface-label") }}</span>
+    <button type="button" data-k="surf" data-v="" aria-pressed="true">{{ t("insights-filter-all") }}</button>
+    {% for sf in d.drill.surfaces %}<button type="button" data-k="surf" data-v="{{ sf.label }}" aria-pressed="false">{{ sf.label }}</button>{% endfor %}</span>
+</div>
+<div class="card">
+<table class="drill">
+  <thead><tr><th class="num">{{ t("insights-th-rank") }}</th><th>{{ t("insights-th-stage") }}</th><th>{{ t("insights-th-surface") }}</th><th class="num">{{ t("insights-th-runs") }}</th><th>{{ t("insights-th-features") }}</th>
+    <th class="num" title="{{ t("insights-th-estimate-title") }}">{{ t("insights-th-estimate") }}</th></tr></thead>
+  <tbody>
+  {% for x in d.drill.rows %}
+    <tr data-run="{{ 1 if x.n else 0 }}" data-surf="{{ x.surface_label }}" {% if x.href %}class="link" data-href="{{ x.href }}" onclick="location.href=this.dataset.href"{% endif %} hidden>
+      <td class="num muted">{{ x.rank }}</td>
+      <td>{% if x.href %}<a class="stage-link" href="{{ x.href }}">{{ x.stage }}</a>{% else %}<strong>{{ x.stage }}</strong>{% endif %}
+        {% if x.stage_ja and lang == "ja" %}<span class="muted small">{{ x.stage_ja }}</span>{% endif %}
+        <div class="muted small">{{ x.rally or "" }}{% if x.length_km %} {{ t("sep-dot") }} {{ x.length_km }} km{% endif %}</div></td>
+      <td class="small">{{ x.surface_label }}</td>
+      <td class="num">{% if x.n %}{{ t("insights-runs-count", n=x.n) }}{% else %}<span class="badge">{{ t("insights-badge-unrun") }}</span>{% endif %}</td>
+      <td class="small">{% for name, sh, is_weak in x.feats %}<span class="feat">{{ name }} {{ "%.0f"|format(sh * 100) }}%{% if is_weak %} <span class="badge">{{ t("insights-weak-badge") }}</span>{% endif %}</span>{% if not loop.last %}・{% endif %}{% else %}<span class="muted">—</span>{% endfor %}</td>
+      <td class="num nowrap"><strong>{{ "%.2f"|format(x.score) }}</strong> {{ t("insights-times") }}<span class="meter"><i style="width: {{ x.meter }}%"></i></span></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="small muted" id="drill-count"></p>
+<p class="small muted">{{ t("insights-drill-note-1") }}
+  {{ t("insights-drill-note-2") }}
+  {{ t("insights-drill-note-3") }}</p>
+{% else %}
+<div class="card pad muted">{{ t("insights-drill-none", min=d.min_weak) }}</div>
+{% endif %}
+</section>
+
+{# 2. 練習の優先度マップ #}
+<section class="block" id="priority">
+<h2>{{ t("insights-priority-heading") }}</h2>
+<p class="lead">{{ t("insights-priority-lead") }}</p>
+{% if d.priority %}
+<div class="card pad chart">
+  <div class="chart-wrap">{{ d.priority.svg|safe }}<div class="tip"></div></div>
+  <div class="legend">
+    {% for name, shape, slot in d.priority.legend %}<span><svg width="14" height="14" viewBox="0 0 14 14">
+      {% if shape == "square" %}<rect x="2" y="2" width="10" height="10" rx="1" style="fill: var(--series-{{ slot }})"/>
+      {% elif shape == "triangle" %}<path d="M7,1 L13,12 L1,12 Z" style="fill: var(--series-{{ slot }})"/>
+      {% else %}<circle cx="7" cy="7" r="5.5" style="fill: var(--series-{{ slot }})"/>{% endif %}</svg>{{ name }}</span>{% endfor %}
+  </div>
+  <div class="small muted" style="margin-top:6px">
+    {{ t("insights-priority-note-1") }}
+    {{ t("insights-priority-note-2", n=d.priority.n, single=d.priority.n_single) }}</div>
+</div>
+<h3 style="font-size:15px; margin:18px 0 8px">{{ t("insights-priority-top-heading") }}</h3>
+<div class="card">
+<table class="top">
+  <thead><tr><th class="num">{{ t("insights-th-rank") }}</th><th>{{ t("insights-th-stage") }}</th><th>{{ t("insights-th-car") }}</th><th class="num">{{ t("insights-th-runs") }}</th><th class="num">{{ t("insights-th-pb") }}</th><th class="num" title="{{ t("insights-th-room-title") }}">{{ t("insights-th-room") }}</th></tr></thead>
+  <tbody>
+  {% for p in d.priority.top %}
+    <tr class="link" data-href="{{ p.href }}" onclick="location.href=this.dataset.href">
+      <td class="num">{{ loop.index }}</td>
+      <td><a class="stage-link" href="{{ p.href }}">{{ p.stage }}</a>{% if p.stage_ja and lang == "ja" %} <span class="muted small">{{ p.stage_ja }}</span>{% endif %}
+        <div class="muted small">{{ p.surface_label }}</div></td>
+      <td class="small muted">{{ p.car }}</td>
+      <td class="num">{{ t("insights-runs-count", n=p.n) }}</td>
+      <td class="num">{{ p.best|laptime }}</td>
+      <td class="num"><strong>{{ "%.1f"|format(p.room) }} {{ t("insights-sec") }}</strong> <span class="muted small">({{ "%.1f"|format(p.pct * 100) }}%)</span></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="small muted">{{ t("insights-priority-rank-note") }}</p>
+{% else %}
+<div class="card pad muted">{{ t("insights-priority-none") }}</div>
+{% endif %}
+</section>
+
+{# 3. 学習曲線 #}
+<section class="block" id="learning">
+<h2>{{ t("insights-learning-heading") }}</h2>
+<p class="lead">{{ t("insights-learning-lead") }}</p>
+{% if d.learning %}
+{{ verdict(d.learning.verdict) }}
+<div class="card pad chart">
+  <div class="chart-wrap">{{ d.learning.svg|safe }}<div class="tip"></div></div>
+  <div class="small muted" style="margin-top:6px">
+    {{ t("insights-learning-note-1") }}
+    {{ t("insights-learning-note-2") }}
+    {{ t("insights-learning-note-3", min=d.min_learn, n=d.learning.n, at=d.min_learn_at) }}</div>
+</div>
+{% else %}
+<div class="card pad muted">{{ t("insights-learning-none", min=d.min_learn) }}</div>
+{% endif %}
+</section>
+
+{# 4. 時間帯とタイム #}
+<section class="block" id="tod">
+<h2>{{ t("insights-tod-heading") }}</h2>
+<p class="lead">{{ t("insights-tod-lead") }}</p>
+{% if d.tod %}
+{{ verdict(d.tod.verdict) }}
+<div class="card pad chart">
+  <div class="chart-wrap">{{ d.tod.svg|safe }}<div class="tip"></div></div>
+  <div class="small muted" style="margin-top:6px">
+    {{ t("insights-tod-note-1") }}
+    {{ t("insights-tod-note-2") }}
+    {{ t("insights-tod-note-3", min=d.min_tod) }}</div>
+</div>
+<div class="card pad chart" style="margin-top:12px">
+  <div class="small" style="margin-bottom:4px"><b>{{ t("insights-hours-title") }}</b>{{ t("insights-hours-note") }}</div>
+  <div class="chart-wrap">{{ d.tod.hours_svg|safe }}<div class="tip"></div></div>
+</div>
+{% else %}
+<div class="card pad muted">{{ t("insights-tod-none") }}</div>
+{% endif %}
+</section>
+<script>
+(() => {
+  // 弱点の傾向: 全体と路面ごとの切り替え
+  const sw = document.getElementById("weak-switch");
+  if (!sw) return;
+  sw.querySelectorAll("button:not([disabled])").forEach(b => b.addEventListener("click", () => {
+    sw.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b));
+    document.querySelectorAll(".weak-panel").forEach(p => p.hidden = p.dataset.p !== b.dataset.p);
+  }));
+})();
+(() => {
+  // 弱点を鍛えるステージ: 走行(未走行/走ったことがある)と路面で絞り、当てはまる上位 {{ d.drill.top_n if d.drill else 10 }} 件を出す
+  const bar = document.getElementById("drill-filter");
+  if (!bar) return;
+  const f = {run: "", surf: ""}, TOP = {{ d.drill.top_n if d.drill else 10 }};
+  const rows = [...document.querySelectorAll("table.drill tbody tr")];
+  function apply() {
+    let n = 0, hit = 0;
+    rows.forEach(tr => {
+      const ok = (!f.run || tr.dataset.run === f.run) && (!f.surf || tr.dataset.surf === f.surf);
+      if (ok) hit++;
+      tr.hidden = !(ok && n < TOP);
+      if (ok && n < TOP) n++;
+    });
+    document.getElementById("drill-count").textContent = `{{ t("insights-drill-count-1") }} ${hit} {{ t("insights-drill-count-2") }} ${n} {{ t("insights-drill-count-3") }}`;
+  }
+  bar.querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+    f[b.dataset.k] = b.dataset.v;
+    bar.querySelectorAll(`button[data-k="${b.dataset.k}"]`).forEach(x => x.setAttribute("aria-pressed", x === b));
+    apply();
+  }));
+  apply();
+})();
+</script>
+{{ chart_script() }}
+{% endblock %}

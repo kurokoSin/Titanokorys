@@ -1,0 +1,94 @@
+car,manufacturer,year,drivetrain,power_bhp,engine_cc,cylinders,weight_kg
+Alpine Renault A110 1600 S,Alpine,1973,5-Speed H-Pattern | Naturally Aspirated,162,1596,4,700
+Audi Sport quattro S1 (E2),Audi,1986,5-Speed H-Pattern | Turbocharged,476,2110,5,1090
+BMW M1 Procar Rally,BMW,1982,5-Speed H-Pattern | Naturally Aspirated,430,3453,6,1150
+BMW M3 Evo Rally,BMW,1988,6-Speed H-Pattern | Naturally Aspirated,280,2302,4,1035
+Citroen DS3 WRC '12,Citroën,2012,6-Speed Sequential | Turbocharged,300,1598,4,1200
+Citroën C2 R2 Max,Citroën,2009,5-Speed Sequential | Naturally Aspirated,190,1598,4,1030
+Citroën C2 Super 1600,Citroën,2003,6-Speed Sequential | Naturally Aspirated,225,1587,4,1000
+Citroën C3 Rally2,Citroën,2018,5-Speed Sequential | Turbocharged,282,1600,4,1230
+Citroën C3 WRC,Citroën,2018,6-Speed Sequential | Turbocharged,380,1600,4,1190
+Citroën C4 WRC,Citroën,2010,6-Speed Sequential | Turbocharged,320,1998,4,1230
+Citroën Saxo Super 1600,Citroën,2000,6-Speed Sequential | Naturally Aspirated,210,1596,4,1000
+Citroën Xsara Kit Car,Citroën,1999,6-Speed Sequential | Naturally Aspirated,280,1998,4,960
+Citroën Xsara WRC,Citroën,2003,6-Speed Sequential | Turbocharged,315,1998,4,1230
+Fiat 131 Abarth Rally,Fiat,1976,5-Speed H-Pattern | Naturally Aspirated,230,1995,4,980
+Fiat Grande Punto Abarth S2000,Fiat,2007,6-Speed Sequential | Naturally Aspirated,270,1997,4,1200
+Ford Escort MK2,Ford,1977,5-Speed H-Pattern | Naturally Aspirated,260,1840,4,1000
+Ford Escort MK2 McRae Motorsport,Ford,2003,6-Speed Sequential | Naturally Aspirated,335,2499,4,900
+Ford Escort Mk 6 Maxi,Ford,1997,6-Speed Sequential | Naturally Aspirated,280,1998,4,960
+Ford Escort RS 1600 MK1,Ford,1972,5-Speed H-Pattern | Naturally Aspirated,230,1993,4,1027
+Ford Escort RS Cosworth,Ford,1993,7-Speed H-Pattern | Turbocharged,310,1993,4,1220
+Ford Fiesta MK8 Rally4,Ford,2019,5-Speed Sequential | Turbocharged,210,999,3,1080
+Ford Fiesta R5 MK7 Evo 2,Ford,2017,5-Speed Sequential | Turbocharged,285,1600,4,1230
+Ford Fiesta Rally2,Ford,2019,5-Speed Sequential | Turbocharged,290,1600,4,1230
+Ford Fiesta Rally3,Ford,2022,5-Speed Sequential | Turbocharged,235,1497,3,1210
+Ford Fiesta Rally3 Evo,Ford,2024,5-Speed Sequential | Turbocharged,235,1500,3,1230
+Ford Fiesta WRC,Ford,2019,6-Speed Sequential | Turbocharged,380,1600,4,1190
+Ford Focus RS Rally 2001,Ford,2001,6-Speed Sequential | Turbocharged,300,1998,4,1230
+Ford Focus RS Rally 2008,Ford,2008,5-Speed Sequential | Turbocharged,315,1998,4,1230
+Ford Focus WRC '99,Ford,1999,6-Speed Sequential | Turbocharged,300,1998,4,1230
+Ford Puma Rally1 HYBRID '23,Ford,2023,5-Speed Sequential | Turbo-Hybrid,514,1600,4,1260
+Ford Puma Rally1 HYBRID '24,Ford,2024,5-Speed Sequential | Turbo-Hybrid,514,1600,4,1260
+Ford Puma S1600,Ford,1998,6-Speed Sequential | Naturally Aspirated,210,1597,4,950
+Ford RS200,Ford,1986,5-Speed H-Pattern | Turbocharged,450,1803,4,1050
+Ford Sierra Cosworth RS500,Ford,1989,5-Speed H-Pattern | Turbocharged,315,1993,4,1175
+Hillman Avenger,Hillman,1979,5-Speed H-Pattern | Naturally Aspirated,220,1986,4,850
+Hyundai i20 Coupe WRC '21,Hyundai,2021,6-Speed Sequential | Turbocharged,380,1600,4,1190
+Hyundai i20 N Rally1 HYBRID '23,Hyundai,2023,5-Speed Sequential | Turbo-Hybrid,514,1600,4,1260
+Hyundai i20 N Rally1 HYBRID '24,Hyundai,2024,5-Speed Sequential | Turbo-Hybrid,514,1600,4,1260
+Hyundai i20 N Rally2,Hyundai,2020,5-Speed Sequential | Turbocharged,290,1600,4,1230
+Lancia 037 Evo 2,Lancia,1984,5-Speed H-Pattern | Supercharged,330,2111,4,960
+Lancia Delta HF Integrale,Lancia,1992,6-Speed H-Pattern | Turbocharged,330,1995,4,1150
+Lancia Delta S4,Lancia,1986,5-Speed H-Pattern | Turbocharged/Supercharged,460,1759,4,1000
+Lancia Stratos,Lancia,1974,5-Speed H-Pattern | Naturally Aspirated,265,2418,6,900
+MG Metro 6R4,MG,1986,5-Speed H-Pattern | Naturally Aspirated,410,2991,6,1040
+MINI Countryman Rally Edition,MINI,2011,6-Speed Sequential | Turbocharged,310,1598,4,1200
+MINI John Cooper Works WRC,MINI,2012,6-Speed Sequential | Turbocharged,315,1598,4,1200
+McRae R4,DJM Motorsport,2007,6-Speed Sequential | Naturally Aspirated,340,2499,4,1000
+Mitsubishi Galant VR4,Mitsubishi,1988,5-Speed H-Pattern | Turbocharged,300,1997,4,1270
+Mitsubishi Lancer Evolution VI,Mitsubishi,1999,6-Speed Sequential | Turbocharged,300,1998,4,1230
+Mitsubishi Lancer Evolution X,Mitsubishi,2013,5-Speed H-Pattern | Turbocharged,300,1998,4,1400
+Opel Adam R2,Opel,2013,5-Speed Sequential | Naturally Aspirated,187,1598,4,1030
+Opel Ascona 400,Opel,1984,5-Speed H-Pattern | Naturally Aspirated,255,2410,4,1100
+Opel Corsa Rally4,Opel,2022,5-Speed Sequential | Turbocharged,212,1199,3,1080
+Opel Corsa S2000,Opel,2009,6-Speed Sequential | Naturally Aspirated,275,1998,4,1200
+Opel Kadett C GT/E,Opel,1975,5-Speed H-Pattern | Naturally Aspirated,240,1996,4,960
+Opel Manta 400,Opel,1986,5-Speed H-Pattern | Naturally Aspirated,280,2410,4,990
+Peugeot 205 GTI,Peugeot,1991,5-Speed H-Pattern | Naturally Aspirated,175,1905,4,875
+Peugeot 205 T16 Evo 2,Peugeot,1986,5-Speed H-Pattern | Turbocharged,500,1775,4,1000
+Peugeot 206 Rally,Peugeot,2002,5-Speed Sequential | Turbocharged,300,1998,4,1230
+Peugeot 206 S1600,Peugeot,2001,6-Speed Sequential | Naturally Aspirated,215,1587,4,950
+Peugeot 207 S2000,Peugeot,2009,6-Speed Sequential | Naturally Aspirated,280,1998,4,1200
+Peugeot 208 Rally4,Peugeot,2020,5-Speed Sequential | Turbocharged,208,1199,3,1080
+Peugeot 208 T16 R5,Peugeot,2015,5-Speed Sequential | Turbocharged,280,1598,4,1200
+Peugeot 306 Maxi,Peugeot,1996,6-Speed Sequential | Naturally Aspirated,300,1998,4,960
+Peugeot 309 GTI,Peugeot,1988,5-Speed H-Pattern | Naturally Aspirated,140,1905,4,870
+Porsche 911 SC RS,Porsche,1984,5-Speed H-Pattern | Naturally Aspirated,290,2994,6,960
+Renault 5 Turbo,Renault,1983,5-Speed H-Pattern | Turbocharged,270,1527,4,970
+Renault Clio Rally3,Renault,2023,5-Speed Sequential | Turbocharged,260,1330,4,1210
+Renault Clio Rally4,Renault,2021,5-Speed Sequential | Turbocharged,215,1300,4,1080
+Renault Clio S1600,Renault,2002,6-Speed Sequential | Naturally Aspirated,220,1598,4,980
+Renault Maxi Mégane,Renault,1996,7-Speed Sequential | Naturally Aspirated,278,1995,4,960
+Renault Twingo II,Renault,2010,5-Speed Sequential | Naturally Aspirated,160,1598,4,1030
+SUBARU Impreza 1995,SUBARU,1994,6-Speed H-Pattern | Turbocharged,320,1994,4,1230
+SUBARU Impreza 1998,SUBARU,1998,6-Speed H-Pattern | Turbocharged,300,1994,4,1230
+SUBARU Impreza 2001,SUBARU,2001,6-Speed Sequential | Turbocharged,300,1998,4,1230
+SUBARU Impreza 2008,SUBARU,2008,6-Speed Sequential | Turbocharged,300,1994,4,1230
+SUBARU Legacy RS,SUBARU,1992,6-Speed H-Pattern | Turbocharged,300,1994,4,1150
+SUBARU WRX STI NR4,SUBARU,2015,5-Speed H-Pattern | Turbocharged,280,2000,4,1393
+Seat Córdoba WRC,SEAT,1999,6-Speed Sequential | Turbocharged,315,1995,4,1230
+Seat Ibiza Kit Car,SEAT,1997,6-Speed Sequential | Naturally Aspirated,260,1984,4,960
+Talbot Sunbeam Lotus,Talbot,1979,5-Speed H-Pattern | Naturally Aspirated,245,2174,4,1015
+Toyota GR Yaris Rally1 HYBRID '23,Toyota,2023,5-Speed Sequential | Turbo-Hybrid,514,1600,4,1260
+Toyota GR Yaris Rally1 HYBRID '24,Toyota,2024,5-Speed Sequential | Turbo-Hybrid,514,1600,4,1260
+Toyota GR Yaris Rally2,Toyota,2024,5-Speed Sequential | Turbocharged,300,1600,3,1230
+Vauxhall Astra Rally Car,Vauxhall,1998,6-Speed Sequential | Naturally Aspirated,270,1994,4,1000
+Volkswagen Golf GTI,Volkswagen,1986,5-Speed H-Pattern | Naturally Aspirated,195,1781,4,960
+Volkswagen Golf IV Kit Car,Volkswagen,1999,6-Speed Sequential | Naturally Aspirated,270,1995,4,980
+Volkswagen Polo 2017,Volkswagen,2017,6-Speed Sequential | Turbocharged,395,1600,4,1220
+Volkswagen Polo GTI R5,Volkswagen,2018,5-Speed Sequential | Turbocharged,272,1600,4,1230
+Volkswagen Polo R WRC '13,Volkswagen,2013,6-Speed Sequential | Turbocharged,315,1597,4,1200
+ŠKODA Fabia RS Rally2,ŠKODA,2022,5-Speed Sequential | Turbocharged,300,1600,4,1230
+ŠKODA Fabia Rally2 Evo,ŠKODA,2018,5-Speed Sequential | Turbocharged,287,1620,4,1230
+ŠKODA Fabia WRC,ŠKODA,2005,6-Speed Sequential | Turbocharged,300,1995,4,1230

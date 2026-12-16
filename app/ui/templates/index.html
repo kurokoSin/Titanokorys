@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+{% from "_finder.html" import finder %}
+{% block title %}{{ t("index-title") }}{% endblock %}
+{% block head %}
+<style>
+.filters .finder { flex-basis: 100%; margin: 0; }
+#results.loading { opacity: .6; }
+</style>
+{% endblock %}
+{% block body %}
+<h1>{{ t("index-title") }}</h1>
+
+{# 最初に目に入る要約(ビジュアル・アンカー)。直近の自己ベスト更新を一番目立たせる(ピーク・エンド) #}
+<div class="tiles">
+  {% if summary.pb %}
+  <a class="tile accent" href="{{ url_for('run_page', run_id=summary.pb.id) }}">
+    <div class="label">{{ t("index-pb-label") }}</div>
+    <div class="value">{{ summary.pb.time_sec|laptime }}</div>
+    <div class="note">{{ summary.pb.stage }}{% if summary.pb.stage_ja and lang == "ja" %}({{ summary.pb.stage_ja }}){% endif %} {{ t("sep-dot") }} {{ summary.pb.gain|delta|replace("+", "") }} {{ t("index-pb-gain") }} {{ t("sep-dot") }} {{ summary.pb.taken_at|when }}</div>
+  </a>
+  {% endif %}
+  {# 回数と合計時間は同じ「どれだけ走ったか」なので 1 枚にまとめる(ゲシュタルト: 近接) #}
+  <div class="tile"><div class="label">{{ t("index-runs-label") }}</div>
+    <div class="value">{{ summary.runs }}<span class="unit">{{ t("index-unit-times") }}</span></div>
+    {# タイルは幅が狭いので、合計時間は 2 段目に分けて折り返さない #}
+    <div class="value" style="font-size:18px"><span class="unit" style="margin:0 6px 0 0">{{ t("index-total-label") }}</span><span class="nowrap dur">{{ summary.total_sec|duration_units }}</span></div>
+    {% set finished = summary.runs - summary.retired %}
+    <div class="note">{{ t("index-avg-per-run") }} {{ (summary.total_sec / finished if finished else 0)|laptime }}{% if summary.retired %}{{ t("index-retired-excluded", count=summary.retired) }}{% endif %}</div></div>
+  <a class="tile" href="{{ url_for('stages_page') }}"><div class="label">{{ t("index-stages-label") }}</div><div class="value">{{ summary.stages }}</div><div class="note">{{ t("index-stages-link") }}</div></a>
+  <div class="tile"><div class="label">{{ t("index-last-label") }}</div><div class="value" style="font-size:20px">{{ (summary.last or "")[:10] }}</div></div>
+</div>
+
+<form class="filters" method="get" id="filters">
+  {# 名前で探す(ステージ別・車種と同じ欄)。走行は多いのでサーバー側で絞り込み、打つたびに結果だけを入れ替える #}
+  {{ finder(t("index-finder-placeholder"), q, "q") }}
+  <label>{{ t("index-filter-rally") }}
+    <select name="rally" onchange="this.form.stage.value = ''; this.form.submit()">
+      <option value="">{{ t("index-filter-all") }}</option>
+      {% for o in options.rally %}<option value="{{ o }}" {% if f.rally == o %}selected{% endif %}>{{ o }}</option>{% endfor %}
+    </select>
+  </label>
+  {# ステージはラリーごとにまとめ、日本語名も添える(ヒックの法則: 一度に見比べる数を減らす) #}
+  <label>{{ t("index-filter-stage") }}
+    <select name="stage" onchange="this.form.submit()">
+      <option value="">{{ t("index-filter-all") }}</option>
+      {% for rally, stages in stage_groups %}
+      <optgroup label="{{ rally }}">
+        {% for st, ja in stages %}<option value="{{ st }}" {% if f.stage == st %}selected{% endif %}>{{ st }}{% if ja and lang == "ja" %}({{ ja }}){% endif %}</option>{% endfor %}
+      </optgroup>
+      {% endfor %}
+    </select>
+  </label>
+  <label>{{ t("index-filter-class") }}
+    <select name="car_class" onchange="this.form.car.value = ''; this.form.submit()">
+      <option value="">{{ t("index-filter-all") }}</option>
+      {% for o in options.car_class %}<option value="{{ o }}" {% if f.car_class == o %}selected{% endif %}>{{ o }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>{{ t("index-filter-car") }}
+    <select name="car" onchange="this.form.submit()">
+      <option value="">{{ t("index-filter-all") }}</option>
+      {% for o in options.car %}<option value="{{ o }}" {% if f.car == o %}selected{% endif %}>{{ o }}</option>{% endfor %}
+    </select>
+  </label>
+  {% if has_filter or q %}<a class="small" href="{{ url_for('index') }}">{{ t("index-filter-clear") }}</a>{% endif %}
+  <noscript><button>{{ t("index-filter-go") }}</button></noscript>
+</form>
+
+<div id="results">
+{# ステージを選んだら、グラフへの入口をはっきり見せる(選択的注意・アフォーダンス) #}
+{% if stage_info %}{% set stage_label = f.stage ~ ("(" ~ stage_info.stage_ja ~ ")" if stage_info.stage_ja and lang == "ja" else "") %}
+<p><a class="cta" href="{{ url_for('stage_page', stage=f.stage) }}">📈 {{ t("index-stage-cta", stage=stage_label) }}</a></p>
+{% endif %}
+
+<p class="sub">{{ t("index-count", n=n_runs) }}{% if n_runs != total %}{{ t("index-count-of", total=total) }}{% endif %}{{ t("index-newest-first") }}{% if n_runs > limit %}{{ t("index-limit-note", limit=limit) }}{% endif %}{{ t("index-click-hint") }}</p>
+
+<div class="card" style="overflow-x:auto">
+{% if runs %}
+{# 日付ごとに見出しで区切る(ゲシュタルト: 近接)。1 行は 1〜2 段に収め、上から流し読みできるようにする(F 型) #}
+<table class="runs">
+  <thead><tr>
+    <th>{{ t("index-th-time") }}</th><th>{{ t("index-th-stage") }}</th><th>{{ t("index-th-car") }}</th>
+    <th class="num">{{ t("index-th-laptime") }}</th><th class="num">{{ t("index-th-penalty") }}</th><th class="num" title="{{ t("index-th-bestdiff-title") }}">{{ t("index-th-bestdiff") }}</th>
+  </tr></thead>
+  <tbody>
+  {% for day, rows in runs|by_day %}
+    <tr class="dayhead"><th colspan="6">{{ day }} <span class="muted small" style="font-weight:400">{{ t("index-day-runs", n=rows|length) }}</span></th></tr>
+    {% for r in rows %}
+    {% set n = r.n %}
+    {% set d = r.delta %}
+    <tr class="link" data-href="{{ url_for('run_page', run_id=r.id) }}" onclick="location.href=this.dataset.href">
+      {# メモ・要確認の印は時刻の下に(印だけの列を作らない) #}
+      <td class="small nowrap">{{ r.taken_at|hm }}{% if r.memo %} <span title="{{ r.memo }}">📝</span>{% endif %}<br><span class="muted">{{ r.mode or "" }}</span>
+          {% if r.stale %}<br><span class="badge stale">{{ t("index-badge-stale") }}</span>{% endif %}
+          {% if r.check and r.check.startswith('NG') %}<br><span class="badge" title="{{ r.check }}">{{ t("index-badge-check") }}</span>{% endif %}</td>
+      {# 1 段目: ステージ名(折り返さない)。2 段目: 日本語名・ラリー名(長ければ … で省く) #}
+      <td class="stagecell"><a class="stage-link" href="{{ url_for('stage_page', stage=r.stage) }}" onclick="event.stopPropagation()" title="{{ t("index-stage-link-title") }}">{{ r.stage }}</a>
+          <span class="sub2 muted small" title="{{ (r.stage_ja or '') if lang == 'ja' else '' }} {{ t("sep-dot") }} {{ r.rally or '' }}">{% if r.stage_ja and lang == "ja" %}{{ r.stage_ja }} {{ t("sep-dot") }} {% endif %}{{ r.rally or "" }}</span></td>
+      <td class="small"><span class="car" title="{{ r.car }}">{{ r.car }}</span><br><span class="badge">{{ r.car_class or t("index-class-unknown") }}</span></td>
+      <td class="num">{% if r.retired %}<span class="badge" title="{{ t("index-retired-title", time=r.time) }}">{{ t("index-retired") }}</span>{% else %}<strong>{{ r.time }}</strong>{% endif %}</td>
+      {# ペナルティ 0 は '—'(00:00.000 が並ぶと、ペナルティのある走行が埋もれる) #}
+      <td class="num">{% if r.penalty in (none, '', '00:00.000') %}<span class="muted">—</span>{% else %}{{ r.penalty }}{% endif %}</td>
+      {# 1 回しか走っていない組み合わせは「初走行」。自己ベストの印は、2 回以上走って一番速いときだけ(印を増やしすぎない) #}
+      <td class="num">{% if r.retired %}<span class="muted">—</span>{% elif n < 2 %}<span class="muted small">{{ t("index-first-run") }}</span>{% elif d is not none and d < 0.0005 %}<span class="badge best">{{ t("index-pb-badge") }}</span>{% else %}<span class="muted">{{ d|delta }}</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<div class="empty">{{ t("index-empty") }}</div>
+{% endif %}
+</div>
+{% if n_runs > limit %}
+<p style="text-align:center; margin-top:14px">
+  <a class="btn" href="{{ more_url }}">{{ t("index-more", rest=n_runs - limit) }}</a>
+</p>
+{% endif %}
+</div>
+
+<script>
+// 打つたびに(少し待ってから)同じ URL を取りに行き、結果の部分だけを入れ替える。入力欄はそのままなので、打ち続けられる
+const form = document.getElementById("filters"), q = document.getElementById("q"), box = document.getElementById("results");
+let timer = null, seq = 0;
+async function refresh() {
+  const params = new URLSearchParams(new FormData(form));
+  for (const k of [...params.keys()]) if (!params.get(k)) params.delete(k);   // 空の項目は URL に載せない
+  const url = location.pathname + (params.toString() ? "?" + params : "");
+  const my = ++seq;
+  box.classList.add("loading");
+  const html = await (await fetch(url)).text();
+  if (my !== seq) return;   // 後から打った分の結果を優先する
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  box.innerHTML = doc.getElementById("results").innerHTML;
+  box.classList.remove("loading");
+  history.replaceState(null, "", url);
+}
+q.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(refresh, 250); });
+q.addEventListener("keydown", e => {
+  if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); clearTimeout(timer); refresh(); }
+  if (e.key === "Escape") { q.value = ""; refresh(); }
+});
+// 戻ってきたとき、カーソルを入力の末尾に
+if (q.value) q.setSelectionRange(q.value.length, q.value.length);
+</script>
+{% endblock %}

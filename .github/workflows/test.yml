@@ -1,0 +1,64 @@
+name: test
+
+# 変更のたびに、テストと clippy を回す。PS5 の画面や Python 版・作者の記録は使わない
+# (公開のテストはスナップショットと作り物の画像だけ。実データのテストは #[ignore] で、ここでは動かさない)。
+# tauri-build は bundle.resources のパスが無いと止まるため、モデルと ONNX Runtime は取ってから回す(ビルドと同じ木)。
+# Windows は、テストとビルドだけ回す(clippy は Linux だけ)。
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    name: cargo test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tauri の依存(Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: ${{ runner.os == 'Linux' && 'clippy' || '' }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app
+
+      # bash は Linux では普通の bash、Windows では Git Bash(GitHub の Windows ランナーに入っている)
+      - name: OCR のモデルを取る(SHA-256 を確かめる)
+        shell: bash
+        run: app/scripts/fetch_ocr_models.sh app/src-tauri/resources/models
+
+      - name: ONNX Runtime を取る(Linux・SHA-256 を確かめる)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: app/scripts/fetch_onnxruntime.sh app/src-tauri/resources/onnxruntime
+
+      - name: ONNX Runtime を取る(Windows・SHA-256 を確かめる)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: app/scripts/fetch_onnxruntime.ps1 -Dest app/src-tauri/resources/onnxruntime
+
+      - name: テスト
+        working-directory: app
+        run: cargo test --workspace
+
+      - name: clippy(警告を失敗にする。Linux だけ)
+        if: runner.os == 'Linux'
+        working-directory: app
+        run: cargo clippy --workspace --all-targets -- -D warnings

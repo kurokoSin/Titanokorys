@@ -1,0 +1,24 @@
+//! Titanokorys の中身(GUI に依存しない)。Tauri の殻(src-tauri)から使う。
+pub mod text;
+pub mod db;
+pub mod master;
+pub mod settings;
+pub mod i18n;
+pub mod notice;
+pub mod web;
+pub mod charts;
+pub mod shot;
+pub mod screens;
+pub mod cars;
+pub mod runs;
+pub mod store;
+pub mod ocr;
+pub mod images;
+pub mod ingest;
+pub mod router;
+pub mod pyrandom;
+pub mod insights;
+pub mod import_state;
+pub mod import_watch;
+pub mod job_gate;
+pub mod pacenotes;

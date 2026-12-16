@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% from "_finder.html" import finder %}
+{% block title %}{{ t("stages-title") }}{% endblock %}
+{% block head %}
+<style>
+/* ラリーへの目次: 国名を先頭に太く(スポンサー名より国のほうが見分けやすい) */
+.jump { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+.jump .pill { display: inline-flex; align-items: baseline; gap: 6px; padding: 4px 10px; border: 1px solid var(--line);
+              border-radius: 999px; text-decoration: none; font-size: 12px; background: var(--surface-1); }
+.jump .pill b { font-size: 13px; }
+.jump .pill:hover { border-color: var(--accent); }
+/* ラリーの見出し: 国 → ラリー名の順。表との間に区切りを入れて、どこからが次のラリーか分かるように */
+section.rally { margin-top: 26px; scroll-margin-top: 12px; }
+section.rally h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0 0 8px;
+                   padding-left: 10px; border-left: 4px solid var(--accent); font-size: 18px; }
+section.rally h2 .country { font-size: 13px; font-weight: 700; color: var(--text-secondary); }
+section.rally h2 .meta { font-size: 12px; font-weight: 400; color: var(--text-secondary); }
+/* 列の幅はどのラリーの表でもそろえる(ゲシュタルト: 類似)。ステージ名がいちばん広く・大きく */
+table.stl { table-layout: fixed; }
+table.stl td { vertical-align: middle; }
+table.stl .name a { font-size: 16px; }
+table.stl .name .ja { display: block; font-size: 12px; color: var(--text-secondary); line-height: 1.3; }
+table.stl .car { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.none { padding: 24px 0; }
+</style>
+{% endblock %}
+{% block body %}
+<h1>{{ t("stages-title") }}</h1>
+<p class="sub">{{ t("stages-sub") }}</p>
+
+{# 名前の一部を打てば、その場で絞り込む(ヒックの法則: 18 ラリー × 数ステージから目で探させない) #}
+{{ finder(t("stages-finder-placeholder")) }}
+
+{# ラリーへの目次。国名を先に出す #}
+<nav class="jump" id="jump">
+  {% for rally, g in groups %}<a class="pill" href="#r{{ loop.index }}" data-r="r{{ loop.index }}" title="{{ rally }}"><b>{{ g.country or "?" }}</b><span class="muted">{{ rally }}</span><span class="muted">{{ g.stages|length }}</span></a>{% endfor %}
+</nav>
+
+{# ラリーごとにまとめる(ゲシュタルト: 近接)。各ラリーの中は名前順にして、探しやすくする #}
+{% for rally, g in groups %}
+<section class="rally" id="r{{ loop.index }}">
+<h2>{% if g.country %}<span class="country">{{ g.country }}</span>{% endif %}<span>{{ rally }}</span>
+  <span class="meta">{{ t("stages-rally-meta", stages=g.stages|length, runs=g.n, total=g.total|duration) }}</span></h2>
+<div class="card">
+<table class="stl">
+  <colgroup><col><col style="width:90px"><col style="width:52px"><col style="width:96px"><col style="width:104px"><col style="width:190px"><col style="width:104px"></colgroup>
+  <thead><tr><th>{{ t("stages-th-stage") }}</th><th class="num">{{ t("stages-th-distance") }}</th><th class="num">{{ t("stages-th-runs") }}</th><th class="num">{{ t("stages-th-total") }}</th><th class="num">{{ t("stages-th-pb") }}</th><th>{{ t("stages-th-pb-car") }}</th><th>{{ t("stages-th-last") }}</th></tr></thead>
+  <tbody>
+  {% for st in g.stages %}
+    <tr class="link" data-q="{{ st.q }}" data-href="{{ url_for('stage_page', stage=st.stage) }}" onclick="location.href=this.dataset.href">
+      <td class="name"><a class="stage-link" href="{{ url_for('stage_page', stage=st.stage) }}">{{ st.stage }}</a>
+          {% if st.stage_ja and lang == "ja" %}<span class="ja">{{ st.stage_ja }}</span>{% endif %}</td>
+      <td class="num muted">{{ "%.2f km"|format(st.distance_km) if st.distance_km else "—" }}</td>
+      <td class="num">{{ st.n }}</td>
+      <td class="num muted">{{ st.total|duration }}</td>
+      <td class="num"><strong>{{ st.best[1]|laptime if st.best else "" }}</strong></td>
+      <td class="small muted"><span class="car" title="{{ st.best[0] if st.best else '' }}">{{ st.best[0] if st.best else "" }}</span></td>
+      <td class="small muted nowrap">{{ (st.last|when)[:10] }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+</section>
+{% endfor %}
+<p class="none muted" id="none" hidden>{{ t("stages-none") }}</p>
+
+<script>
+const q = document.getElementById("q");
+const total = document.querySelectorAll("tr[data-q]").length;
+function apply() {
+  const words = foldWords(q.value);
+  let shown = 0;
+  document.querySelectorAll("section.rally").forEach(sec => {
+    let n = 0;
+    sec.querySelectorAll("tr[data-q]").forEach(tr => {
+      const hit = words.every(w => tr.dataset.q.includes(w));
+      tr.hidden = !hit; if (hit) n++;
+    });
+    sec.hidden = n === 0;
+    const pill = document.querySelector(`.pill[data-r="${sec.id}"]`);
+    if (pill) pill.hidden = n === 0;
+    shown += n;
+  });
+  document.getElementById("count").textContent = words.length ? `${shown} / ${total} {{ t("stages-count-unit") }}` : "";
+  document.getElementById("none").hidden = shown > 0;
+  if (words.length) history.replaceState(null, "", "?q=" + encodeURIComponent(q.value)); else history.replaceState(null, "", location.pathname);
+}
+q.addEventListener("input", apply);
+// 戻ってきたときに、前の絞り込みを残す
+const init = new URLSearchParams(location.search).get("q");
+if (init) { q.value = init; apply(); }
+// Esc で消す
+q.addEventListener("keydown", e => { if (e.key === "Escape") { q.value = ""; apply(); } });
+// 1 件に絞れたら Enter でそのステージへ
+q.addEventListener("keydown", e => {
+  if (e.key !== "Enter" || e.isComposing) return;   // 日本語入力の変換確定の Enter では動かない
+  const rows = [...document.querySelectorAll("tr[data-q]")].filter(tr => !tr.hidden);
+  if (rows.length === 1) location.href = rows[0].querySelector("a").href;
+});
+</script>
+{% endblock %}

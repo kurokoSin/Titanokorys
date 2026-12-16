@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% from "_finder.html" import finder %}
+{% block title %}{{ t("cars-title") }}{% endblock %}
+{% block head %}
+<style>
+.jump { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+.jump .pill { padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; text-decoration: none; font-size: 12px; background: var(--surface-1); }
+.jump .pill:hover { border-color: var(--accent); }
+section.cls { scroll-margin-top: 12px; }
+/* クラスごとの表で列の位置をそろえる(上下に見比べやすくする) */
+table.cars { table-layout: fixed; width: 100%; }
+td.num, th.num { white-space: nowrap; }
+td.dt { white-space: nowrap; line-height: 1.35; }
+details.notyet > summary { cursor: pointer; padding: 10px 14px; font-size: 13px; color: var(--text-secondary); }
+details.notyet > summary:hover { color: var(--text-primary); }
+details.notyet.after { border-top: 1px solid var(--line); }
+/* 上に走った車の表があるときは見出しを重ねない。探していて上の表が隠れたら(.solo)見出しを出す */
+details.notyet.after:not(.solo) thead { display: none; }
+details.notyet[open] > summary { border-bottom: 1px solid var(--line); }
+</style>
+{% endblock %}
+{% block body %}
+<h1>{{ t("cars-title") }}</h1>
+<p class="sub">{{ t("cars-intro-1", cars=n_cars, driven=n_driven) }}
+  {{ t("cars-intro-2", spec=n_spec, builder=n_builder) }}{{ t("cars-intro-3") }}
+  {{ t("cars-intro-4") }}</p>
+
+{# 名前で探す(ステージ別と同じ作り)。未走行の車も探せるよう、当たった「未走行の車」の欄は開く #}
+{{ finder(t("cars-finder-placeholder")) }}
+
+{# クラスへの目次(ステージ別と同じ作り)。2 クラスに載る車は両方に出るが、件数は 1 台と数える #}
+<nav class="jump">
+  {% for cls, g in groups %}<a class="pill" href="#c{{ loop.index }}" data-r="c{{ loop.index }}">{{ cls }} <span class="muted">{{ g.cars|length }}</span></a>{% endfor %}
+</nav>
+
+{% macro colgroup() %}<colgroup><col><col style="width:52px"><col style="width:76px"><col style="width:76px"><col style="width:60px">
+    <col style="width:76px"><col style="width:150px"><col style="width:60px"></colgroup>{% endmacro %}
+
+{% macro head() %}<thead><tr>
+    <th>{{ t("cars-th-car") }}</th><th class="num">{{ t("cars-th-year") }}</th><th class="num">{{ t("cars-th-power") }}</th><th class="num">{{ t("cars-th-weight") }}</th>
+    <th class="num" title="{{ t("cars-th-ratio-title") }}">{{ t("cars-th-ratio") }}</th>
+    <th class="num">{{ t("cars-th-engine") }}</th><th>{{ t("cars-th-transmission") }}</th><th class="num">{{ t("cars-th-runs") }}</th>
+  </tr></thead>{% endmacro %}
+
+{% macro row(c) %}
+    <tr data-q="{{ c.q }}" data-id="{{ c.id }}">
+      <td class="carname">{{ c.name }}
+        {% if c.other_classes %}<span class="muted small">({{ t("cars-also-in", classes=c.other_classes) }})</span>{% endif %}
+        {% if c.content_pack %}<div class="muted small">{{ c.content_pack }}</div>{% endif %}</td>
+      {% if c.builder %}
+      {# Builder Vehicle はユーザーが組み立てる車なので、決まった諸元が無い #}
+      <td colspan="6" class="small muted">{{ t("cars-builder-note") }}</td>
+      {% else %}
+      <td class="num">{{ c.year or "—" }}</td>
+      <td class="num">{{ "%d bhp"|format(c.power_bhp) if c.power_bhp else "—" }}</td>
+      <td class="num">{{ "%d kg"|format(c.weight_kg) if c.weight_kg else "—" }}</td>
+      <td class="num muted">{{ "%.2f"|format(c.kg_per_bhp) if c.kg_per_bhp else "—" }}</td>
+      <td class="num small">{% if c.engine_cc %}{{ c.engine_cc|thousands }} cc{% if c.cylinders %}<div class="muted">{{ t("cars-cylinders", n=c.cylinders) }}</div>{% endif %}{% else %}—{% endif %}</td>
+      {# '5-Speed Sequential | Turbocharged' を 2 行に分けて、横幅を取らないようにする #}
+      <td class="small muted dt">{% if c.drivetrain %}{% set dt = c.drivetrain.split(" | ") %}{{ dt[0] }}{% if dt|length > 1 %}<br>{{ dt[1:]|join(" / ") }}{% endif %}{% else %}—{% endif %}</td>
+      {% endif %}
+      <td class="num">{% if c.n %}<a class="stage-link" href="{{ url_for('index', car=c.name) }}">{{ t("cars-runs-count", n=c.n) }}</a>{% else %}<span class="small muted">{{ t("cars-not-driven") }}</span>{% endif %}</td>
+    </tr>
+{% endmacro %}
+
+{# クラスごとにまとめる(ゲシュタルト: 近接)。クラスの中は年式の古い順。
+   走ったことのある車だけを出し、未走行の車は閉じた欄にしまう(段階的開示)。 #}
+{% for cls, g in groups %}
+{% set driven = g.cars|selectattr("n")|list %}
+{% set notyet = g.cars|rejectattr("n")|list %}
+<section class="cls" id="c{{ loop.index }}">
+<h2>{{ cls }} <span class="muted small" style="font-weight:400">{{ t("cars-class-count", n=g.cars|length) }}{% if g.n %} {{ t("sep-dot") }} {{ t("cars-class-runs", n=g.n) }}{% endif %}</span></h2>
+<div class="card">
+{% if driven %}
+<table class="cars">{{ colgroup() }}{{ head() }}
+  <tbody>{% for c in driven %}{{ row(c) }}{% endfor %}</tbody>
+</table>
+{% endif %}
+{% if notyet %}
+<details class="notyet{% if driven %} after{% endif %}">
+  <summary>{{ t("cars-notyet-summary", n=notyet|length) }}</summary>
+  <table class="cars">{{ colgroup() }}{{ head() }}
+    <tbody>{% for c in notyet %}{{ row(c) }}{% endfor %}</tbody>
+  </table>
+</details>
+{% endif %}
+</div>
+</section>
+{% endfor %}
+<p class="muted" id="none" style="padding:24px 0" hidden>{{ t("cars-none") }}</p>
+
+<script>
+const q = document.getElementById("q");
+const total = new Set([...document.querySelectorAll("tr[data-q]")].map(tr => tr.dataset.id)).size;
+function apply() {
+  const words = foldWords(q.value);
+  const hits = new Set();
+  document.querySelectorAll("section.cls").forEach(sec => {
+    let n = 0;
+    sec.querySelectorAll("table.cars").forEach(t => {
+      let m = 0;
+      t.querySelectorAll("tr[data-q]").forEach(tr => {
+        const hit = words.every(w => tr.dataset.q.includes(w));
+        tr.hidden = !hit;
+        if (hit) { m++; hits.add(tr.dataset.id); }
+      });
+      // 当たりの無い表は見出しごと隠す。たたんだ欄は、探している間だけ当たりがあれば開く
+      const det = t.closest("details");
+      if (det) { det.hidden = m === 0; if (words.length) det.open = m > 0; else det.open = false; }
+      else { t.hidden = m === 0; const d2 = sec.querySelector("details.after"); if (d2) d2.classList.toggle("solo", m === 0); }
+      n += m;
+    });
+    sec.hidden = n === 0;
+    const pill = document.querySelector(`.pill[data-r="${sec.id}"]`);
+    if (pill) pill.hidden = n === 0;
+  });
+  document.getElementById("count").textContent = words.length ? `${hits.size} / ${total} {{ t("cars-count-unit") }}` : "";
+  document.getElementById("none").hidden = hits.size > 0;
+  history.replaceState(null, "", words.length ? "?q=" + encodeURIComponent(q.value) : location.pathname);
+}
+q.addEventListener("input", apply);
+q.addEventListener("keydown", e => { if (e.key === "Escape") { q.value = ""; apply(); } });
+const init = new URLSearchParams(location.search).get("q");
+if (init) { q.value = init; apply(); }
+</script>
+{% endblock %}

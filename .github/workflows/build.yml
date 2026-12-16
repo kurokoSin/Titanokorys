@@ -1,0 +1,121 @@
+name: build
+
+# インストーラーを作る。手で動かす(workflow_dispatch)か、タグ v* を push したとき。
+# 成果物は artifact に上げる。タグのときだけ、下書き(draft)のリリースに付ける(公開はしない。作者が確かめてから公開する)。
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: build (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    permissions:
+      # 下書きのリリースを作る・更新するための権限(タグのときだけ使う)
+      contents: write
+    strategy:
+      fail-fast: false
+      # 2 つの OS が同じタグの下書きを同時に作らないよう、1 つずつ動かす
+      max-parallel: 1
+      matrix:
+        os: [ubuntu-22.04, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tauri の依存(Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app
+
+      # Tauri の CLI は tauri クレート(2.13)と同じ系の版を入れる。キャッシュ(cache-bin)で 2 回目以降は入れ直さない
+      - name: Tauri CLI の導入
+        run: cargo install tauri-cli --version "^2.13" --locked
+
+      - name: OCR のモデルを取る(SHA-256 を確かめる)
+        if: runner.os == 'Linux'
+        run: app/scripts/fetch_ocr_models.sh app/src-tauri/resources/models
+
+      - name: OCR のモデルを取る(SHA-256 を確かめる)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: app/scripts/fetch_ocr_models.sh app/src-tauri/resources/models
+
+      - name: ONNX Runtime を取る(Linux、SHA-256 を確かめる)
+        if: runner.os == 'Linux'
+        run: app/scripts/fetch_onnxruntime.sh app/src-tauri/resources/onnxruntime
+
+      - name: ONNX Runtime を取る(Windows、SHA-256 を確かめる)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./app/scripts/fetch_onnxruntime.ps1
+
+      # 取れていなければ、ここで止める(空のフォルダを同梱したインストーラーを作らないため)
+      - name: 同梱するファイルがそろっているか確かめる(Linux)
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          for f in app/src-tauri/resources/models/{LICENSE,PP-OCRv6_det_small.onnx,PP-OCRv6_rec_small.onnx,ch_ppocr_mobile_v2.0_cls_mobile.onnx,ppocrv6_dict.txt} \
+                   app/src-tauri/resources/onnxruntime/{LICENSE,ThirdPartyNotices.txt,libonnxruntime.so}; do
+            test -s "$f" || { echo "error: $f がありません" >&2; exit 1; }
+          done
+
+      - name: 同梱するファイルがそろっているか確かめる(Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $files = @(
+            'app\src-tauri\resources\models\LICENSE',
+            'app\src-tauri\resources\models\PP-OCRv6_det_small.onnx',
+            'app\src-tauri\resources\models\PP-OCRv6_rec_small.onnx',
+            'app\src-tauri\resources\models\ch_ppocr_mobile_v2.0_cls_mobile.onnx',
+            'app\src-tauri\resources\models\ppocrv6_dict.txt',
+            'app\src-tauri\resources\onnxruntime\LICENSE',
+            'app\src-tauri\resources\onnxruntime\ThirdPartyNotices.txt',
+            'app\src-tauri\resources\onnxruntime\onnxruntime.dll'
+          )
+          foreach ($f in $files) {
+            if (-not (Test-Path -LiteralPath $f -PathType Leaf)) { throw "$f がありません" }
+          }
+
+      - name: テスト
+        working-directory: app
+        run: cargo test --workspace
+
+      - name: インストーラーを作って(タグのときだけ)下書きのリリースに付ける
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: app
+          tauriScript: cargo tauri
+          # タグのときだけ名前を入れる。空なら、リリースは作らずに作るだけ
+          tagName: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
+          releaseName: "Titanokorys ${{ github.ref_name }}"
+          releaseBody: "下書きです。インストール・SmartScreen の注意は README を見てください。"
+          releaseDraft: true
+          prerelease: false
+
+      - name: 成果物を artifact に上げる
+        uses: actions/upload-artifact@v4
+        with:
+          name: titanokorys-${{ matrix.os }}
+          path: |
+            app/target/release/bundle/deb/*.deb
+            app/target/release/bundle/appimage/*.AppImage
+            app/target/release/bundle/nsis/*.exe
+          if-no-files-found: error

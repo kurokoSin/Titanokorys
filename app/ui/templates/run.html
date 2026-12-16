@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% block title %}{{ run.stage }} {{ t("run-retired") if run.retired else run.time }}{% endblock %}
+{% block head %}
+<style>
+table.splits td.barcol, table.splits th.barcol { width: 32%; min-width: 120px; }
+table.splits .bar { display: block; height: 10px; border-radius: 0 4px 4px 0; background: var(--series-1); }
+table.splits tr.worst { background: var(--surface-2); box-shadow: inset 3px 0 0 var(--accent); }
+table.splits tr.worst .bar { background: var(--accent); }
+.chart .glyph, .vstrip .glyph { fill: var(--text-primary); font-size: 11px; font-weight: 700; font-family: var(--mono); pointer-events: none; }
+table.splits td.stripcol, table.splits th.stripcol { width: 130px; padding-top: 4px; padding-bottom: 4px; }
+table.splits td.stripcol .vwrap { line-height: 0; }
+table.splits .kmr { font-size: 10px; color: var(--text-secondary); font-family: var(--mono); text-align: center; line-height: 1.3; }
+table.splits td { vertical-align: middle; }
+.vstrip .hit { fill: transparent; cursor: default; }
+table.splits .star { color: var(--accent-ink); font-weight: 700; }
+</style>
+{% endblock %}
+{% block body %}
+{# 同じステージ・同じ車の前後の走行へ(ヤコブの法則: よくある「前へ/次へ」の並び) #}
+<div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap">
+  <p class="small muted" style="margin:0"><a href="{{ url_for('stage_page', stage=run.stage) }}">{{ t("run-stage-link", stage=run.stage) }}</a></p>
+  {% if nth %}
+  <div style="display:flex; gap:8px; align-items:center">
+    {% if prev_id %}<a class="btn" href="{{ url_for('run_page', run_id=prev_id) }}">{{ t("run-prev") }}</a>{% endif %}
+    <span class="small muted">{{ t("run-nth", n=nth, total=count) }}</span>
+    {% if next_id %}<a class="btn" href="{{ url_for('run_page', run_id=next_id) }}">{{ t("run-next") }}</a>{% endif %}
+  </div>
+  {% endif %}
+</div>
+<h1>{{ run.stage }} {% if run.stage_ja and lang == "ja" %}<span class="muted" style="font-weight:400">{{ run.stage_ja }}</span>{% endif %}</h1>
+<p class="sub">{{ run.taken_at|when if run.taken_at.startswith("0000") else run.taken_at }} {{ t("sep-dot") }} {{ run.mode or t("run-mode-unknown") }}{% if run.rally %} {{ t("sep-dot") }} {{ run.rally }}{% endif %}
+  {% if run.stale %} <span class="badge stale">{{ t("run-stale") }}</span>{% endif %}</p>
+
+<div class="card pad">
+  <div class="hero">
+    <div><div class="label">{{ t("run-time-label") }}</div>{% if run.retired %}<div class="big">{{ t("run-retired") }}</div>
+      <div class="small muted">{% if run.time != "DNF" %}{{ t("run-screen-shows", time=run.time) }}{% endif %}{{ t("run-excluded") }}</div>{% else %}<div class="big">{{ run.time }}</div>{% endif %}</div>
+    {% if best is not none and run.time_sec is not none %}
+      {% set d = run.time_sec - best %}
+      <div><div class="label">{{ t("run-pb-label", car=run.car) }}</div>
+        {# 走行一覧と同じく、1 回しか走っていない組み合わせは「初走行」。自己ベストの印は 2 回以上走って一番速いときだけ #}
+        <div class="big" style="font-size:24px">{% if count < 2 %}<span class="muted" style="font-size:16px">{{ t("run-first") }}</span>{% elif d < 0.0005 %}<span class="badge best" style="font-size:14px">{{ t("run-this-is-pb") }}</span>{% else %}{{ best|laptime }} <span class="muted">({{ d|delta }})</span>{% endif %}</div></div>
+    {% endif %}
+    {% if speed %}<div><div class="label">{{ t("run-speed-label") }}</div><div class="big" style="font-size:24px">{{ speed|kmh }}</div></div>{% endif %}
+    <div><div class="label">{{ t("run-penalty-label") }}</div><div class="big" style="font-size:24px">{{ run.penalty or "—" }}</div></div>
+  </div>
+</div>
+
+<div class="grid cols-2" style="margin-top:16px">
+  <div class="card pad">
+    <h2 style="margin-top:0">{{ t("run-conditions") }}</h2>
+    <dl class="kv">
+      <dt>{{ t("run-dt-country") }}</dt><dd>{{ run.country or "—" }}</dd>
+      <dt>{{ t("run-dt-weather") }}</dt><dd>{{ run.weather or "—" }}</dd>
+      <dt>{{ t("run-dt-surface") }}</dt><dd>{{ run.surface or "—" }}</dd>
+      <dt>{{ t("run-dt-distance") }}</dt><dd>{{ run.distance_km ~ " km" if run.distance_km else "—" }}</dd>
+      <dt>{{ t("run-dt-elevation") }}</dt><dd>{{ run.elevation_m ~ " m" if run.elevation_m else "—" }}</dd>
+      <dt>{{ t("run-dt-assists") }}</dt><dd>TCS {{ run.tcs|onoff }} / ABS {{ run.abs|onoff }}</dd>
+    </dl>
+    <h2>{{ t("run-car-heading") }}</h2>
+    <dl class="kv">
+      <dt>{{ t("run-dt-car") }}</dt><dd>{{ run.car or "—" }}</dd>
+      <dt>{{ t("run-dt-class") }}</dt><dd>{{ run.car_class or "—" }}</dd>
+      <dt>{{ t("run-dt-year") }}</dt><dd>{{ run.year or "—" }}</dd>
+      <dt>{{ t("run-dt-drivetrain") }}</dt><dd>{{ run.drivetrain or "—" }}</dd>
+      <dt>{{ t("run-dt-power-weight") }}</dt><dd>{{ (run.power_bhp ~ " bhp") if run.power_bhp else "—" }} / {{ (run.weight_kg ~ " kg") if run.weight_kg else "—" }}</dd>
+    </dl>
+  </div>
+  <div class="card pad">
+    <h2 style="margin-top:0">{{ t("run-result-heading") }}</h2>
+    <dl class="kv">
+      <dt>{{ t("run-dt-position") }}</dt><dd>{{ run.pos or "—" }}</dd>
+      <dt>{{ t("run-dt-gap") }}</dt><dd>{{ run.diff or "—" }}</dd>
+      <dt>{{ t("run-dt-mark") }}</dt><dd>{{ run.mark or "—" }}</dd>
+      <dt>{{ t("run-dt-theoretical") }}</dt><dd>{{ run.theoretical_best or "—" }}</dd>
+      <dt>{{ t("run-dt-check") }}</dt><dd>{{ run.check or "—" }}</dd>
+      <dt>{{ t("run-dt-origin") }}</dt><dd>{{ t("run-origin-shot") if run.origin == "screenshot" else t("run-origin-csv") }}</dd>
+    </dl>
+  </div>
+</div>
+
+{% if splits %}
+{# スプリットは横幅いっぱいに出す(右の列に入れると、16 区間のとき左の欄の下が大きく空いた) #}
+<h2>{{ t("run-splits") }}</h2>
+<div class="card pad">
+  {# いちばん遅れた区間だけを目立たせる(フォン・レストルフ: 強調は1か所に絞る) #}
+  {% set worst = splits|selectattr("worst")|first %}
+  {% if worst %}<p class="small" style="margin:0 0 8px">{{ t("run-worst-pre") }} <strong>S{{ worst.n }}</strong>{{ t("run-worst-post", sec=worst.delta|delta|replace("+", "")) }}</p>{% endif %}
+  <table class="splits">
+    <thead><tr><th>{{ t("run-th-split") }}</th><th class="num">{{ t("run-th-time") }}</th><th class="num">{{ t("run-th-best") }}</th><th class="num">{{ t("run-th-gap") }}</th><th class="barcol"></th>
+      {% if ref %}<th class="num" title="{{ t("run-th-cum-title") }}">{{ t("run-th-cum") }}</th>{% endif %}
+      {% if has_strip %}<th class="stripcol" title="{{ t("run-th-corners-title") }}">{{ t("run-th-corners") }}</th>{% endif %}</tr></thead>
+    <tbody>
+    {% for s in splits %}
+      <tr {% if s.worst %}class="worst"{% endif %}>
+        <td>S{{ s.n }}</td><td class="num">{{ s.time }}</td><td class="num muted">{{ s.best|laptime }}</td>
+        <td class="num">{% if s.delta is not none and s.delta < 0.0005 %}<span class="star" title="{{ t("run-split-best-title") }}">★</span>{% elif s.worst %}<strong>{{ s.delta|delta }}</strong>{% else %}{{ s.delta|delta }}{% endif %}</td>
+        {# 遅れの大きさを棒で(数字を読み比べなくても、どこで落としたかが分かる) #}
+        <td class="barcol"><span class="bar" style="width: {{ "%.0f"|format(s.bar) }}%"></span></td>
+        {% if ref %}<td class="num {% if s.cum > 0.0005 %}muted{% endif %}">{{ s.cum|delta }}</td>{% endif %}
+        {# その区間のコーナーを縦向きに(行と並べて、遅れた区間に何があるかを見比べる。ゲシュタルト: 近接) #}
+        {% if has_strip %}<td class="stripcol"><div class="vwrap">{{ s.strip|safe }}</div>
+          <div class="kmr">{{ "%.1f"|format(s.km[0]) }}–{{ "%.1f"|format(s.km[1]) }} km</div></td>{% endif %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p class="small muted">{{ t("run-star-note") }}
+    {% if has_strip %}{{ t("run-corner-note-1") }}
+    {{ t("run-corner-note-2") }}<br>{% endif %}
+    {% if ref %}{{ t("run-cum-note", n=ref.n, time=ref.time|laptime) }}{% endif %}</p>
+</div>
+{% endif %}
+
+<h2>{{ t("run-memo") }}</h2>
+<form method="post" class="card pad">
+  <textarea name="memo" rows="3" style="width:100%" placeholder="{{ t("run-memo-placeholder") }}">{{ run.memo }}</textarea>
+  <div style="margin-top:8px; display:flex; gap:12px; align-items:center">
+    <button class="primary">{{ t("run-save") }}</button>
+    {% if saved %}<span class="small muted">{{ t("run-saved") }}</span>{% endif %}
+  </div>
+</form>
+
+{% if shots %}
+<h2>{{ t("run-shots") }}</h2>
+<div class="shots">
+  {% for s in shots %}
+    <a href="{{ url_for('shot', name=s, full=1) }}" target="_blank"><img src="{{ url_for('shot', name=s) }}" alt="{{ s }}" loading="lazy"></a>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}
