@@ -182,9 +182,9 @@ impl Big {
         let n = self.0.len().max(other.0.len());
         self.0.resize(n, 0);
         let mut carry = 0u64;
-        for i in 0..n {
-            let s = u64::from(self.0[i]) + u64::from(other.0.get(i).copied().unwrap_or(0)) + carry;
-            self.0[i] = s as u32;
+        for (i, d) in self.0.iter_mut().enumerate() {
+            let s = u64::from(*d) + u64::from(other.0.get(i).copied().unwrap_or(0)) + carry;
+            *d = s as u32;
             carry = s >> 32;
         }
         if carry != 0 {

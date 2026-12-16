@@ -1,0 +1,3 @@
+# どの OS でも改行は LF のまま取り出す(Windows の checkout が CRLF に変えると、テンプレートや答え合わせの HTML が変わるため)
+* text=auto eol=lf
+*.ps1 text eol=crlf

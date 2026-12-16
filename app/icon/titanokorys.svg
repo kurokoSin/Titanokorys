@@ -1,25 +1,31 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Titanokorys のアイコン(手で書いた図形。カンブリア紀の放射歯類の、広く平たい頭部の甲皮・前へ伸びる付属肢・体の横の鰭を、簡単に表す)。
+<!-- Titanokorys のアイコン(手で書いた図形)。名前の由来「titan(巨人)+ korys(兜)」から、コリント式の金色の兜を横から描く。
+     兜はラリーのヘルメットにも重なる。上の房は区間タイムの棒のように長さを不ぞろいにし、いちばん高い 1 本だけを
+     ゲームの結果画面で「今回の走行」を示すオレンジ(252,76,2)にしている。地はエーゲ海の青に、頁岩の層理の筋。
+     配色の決まり(色覚の違いでも伝わるように): 房の他の棒はクリーム色にして、オレンジの棒と明るさで区別する
+     (コントラスト比 3.0。房を暗い色にするとオレンジと同じ明るさになり、P 型・D 型で消えた)。
+     オレンジの棒は色だけでなく「いちばん高い」形でも区別する。青と金は P 型・D 型でも残る組み合わせ。
      ゲームや実在のロゴには似せない。作り直すときの手順:
        inkscape -w 1024 -h 1024 -o <作業フォルダ>/titanokorys-1024.png icon/titanokorys.svg
        cd src-tauri && cargo tauri icon <作業フォルダ>/titanokorys-1024.png -o icons && rm -rf icons/android icons/ios -->
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-  <!-- 地(深い海の青) -->
-  <rect x="0" y="0" width="512" height="512" rx="104" fill="#1d3b4f"/>
-  <!-- 体の横の鰭(トランクに沿って、後ろへ小さくなりながら並ぶ。上下の対) -->
-  <g fill="#7fb8c4">
-    <ellipse cx="400" cy="214" rx="46" ry="16" transform="rotate(-26 400 214)"/>
-    <ellipse cx="400" cy="298" rx="46" ry="16" transform="rotate(26 400 298)"/>
-    <ellipse cx="446" cy="228" rx="30" ry="11" transform="rotate(-16 446 228)"/>
-    <ellipse cx="446" cy="284" rx="30" ry="11" transform="rotate(16 446 284)"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs><clipPath id="tile"><rect width="1024" height="1024" rx="224"/></clipPath></defs>
+  <g clip-path="url(#tile)">
+    <rect width="1024" height="1024" fill="#2a62b8"/>
+    <g stroke="#3570c4" fill="none" transform="rotate(-6 512 512)">
+      <path d="M -100 120 H 1200" stroke-width="10"/><path d="M -100 190 H 1200" stroke-width="5"/>
+      <path d="M -100 900 H 1200" stroke-width="10"/><path d="M -100 960 H 1200" stroke-width="16"/>
+    </g>
   </g>
-  <!-- 体(頭の後ろの切れ込みから細く続く) -->
-  <path d="M 340 256 L 466 256" stroke="#e8c77a" stroke-width="18" stroke-linecap="round"/>
-  <!-- 前の付属肢(頭の前から前上と前下へ伸び、先が曲がって掴む形) -->
-  <g fill="none" stroke="#e8c77a" stroke-width="24" stroke-linecap="round">
-    <path d="M 132 226 C 84 210, 62 160, 74 110 C 80 88, 94 80, 106 94"/>
-    <path d="M 132 286 C 84 302, 62 352, 74 402 C 80 424, 94 432, 106 418"/>
+  <g transform="translate(0 20)">
+  <!-- 房(区間タイムの棒。1 本だけ今回の走行) -->
+  <g><rect x="372" y="284" width="26" height="100" rx="13" fill="#fff1cc"/><rect x="412" y="229" width="26" height="135" rx="13" fill="#fff1cc"/><rect x="452" y="181" width="26" height="170" rx="13" fill="#fff1cc"/><rect x="492" y="194" width="26" height="150" rx="13" fill="#fff1cc"/><rect x="532" y="147" width="26" height="195" rx="13" fill="#fc4c02"/><rect x="572" y="185" width="26" height="160" rx="13" fill="#fff1cc"/><rect x="612" y="174" width="26" height="180" rx="13" fill="#fff1cc"/><rect x="652" y="233" width="26" height="135" rx="13" fill="#fff1cc"/><rect x="692" y="285" width="26" height="105" rx="13" fill="#fff1cc"/></g>
+  <!-- 兜 -->
+  <path d="M 268 800 C 300 720 286 620 300 540 C 322 410 430 340 540 340 C 664 340 748 410 760 510 L 764 640 C 764 662 752 676 736 678 L 742 700 C 754 760 744 812 700 842 C 640 830 560 810 480 806 C 420 804 330 812 268 800 Z" fill="#f2b843"/>
+  <path d="M 330 600 C 340 470 420 392 520 380" stroke="#ffe3a0" stroke-width="22" fill="none" stroke-linecap="round" opacity=".55"/>
+  <!-- 顔の開き(目と、鼻当てと頬当ての間) -->
+  <path d="M 738 530 C 676 508 600 514 556 558 C 616 566 668 590 688 632 L 700 702 L 800 702 L 800 684 L 738 684 Z" fill="#2a62b8"/>
+  <!-- 額の縁取り -->
+  <path d="M 330 560 C 420 520 600 500 744 520" stroke="#2a62b8" stroke-width="14" fill="none" stroke-linecap="round" opacity=".35"/>
   </g>
-  <!-- 頭の甲皮(横に広く平たい盾。後ろ中央が少しくぼむ馬蹄形) -->
-  <path d="M 108 256 C 108 196, 168 176, 250 176 C 326 176, 376 194, 392 222 Q 360 256 392 290 C 376 318, 326 336, 250 336 C 168 336, 108 316, 108 256 Z" fill="#f2d08a"/>
 </svg>

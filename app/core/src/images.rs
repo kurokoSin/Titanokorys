@@ -556,6 +556,7 @@ mod tests {
         assert_eq!(remembered, 0);
     }
 
+    #[cfg(unix)] // 権限で読めないファイルを作るのは Unix だけ
     #[test]
     fn unreadable_source_is_skipped_with_a_warning() {
         use std::os::unix::fs::PermissionsExt;
