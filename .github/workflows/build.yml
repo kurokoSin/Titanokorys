@@ -28,7 +28,7 @@ jobs:
       matrix:
         os: [ubuntu-22.04, windows-latest]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Tauri の依存(Linux)
         if: runner.os == 'Linux'
@@ -111,7 +111,7 @@ jobs:
           prerelease: false
 
       - name: 成果物を artifact に上げる
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: titanokorys-${{ matrix.os }}
           path: |
