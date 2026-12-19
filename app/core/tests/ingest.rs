@@ -371,7 +371,7 @@ fn unsupported_images_are_remembered_and_not_read_again() {
     let entries: Vec<PathBuf> = fs::read_dir(data.join("ocr_cache")).unwrap().map(|e| e.unwrap().path()).collect();
     assert_eq!(entries.len(), n, "覚えた記録の数");
     for entry in &entries {
-        assert_eq!(fs::read_to_string(entry).unwrap(), r#"{"version":1,"unsupported":true}"#);
+        assert_eq!(fs::read_to_string(entry).unwrap(), r#"{"version":1,"unsupported":true,"window":true}"#);
     }
 
     // 2 回目は OCR を準備しない(no_ocr は作られたら失敗する)が、数は同じ
@@ -407,4 +407,54 @@ fn a_failing_engine_is_made_once_and_stops_the_import() {
     assert!(err.to_string().contains("ONNX Runtime を読めません"), "{err}");
     assert_eq!(makes.get(), 1, "作れなかった OCR を候補ごとに作り直さない");
     assert_eq!(count_screenshot_runs(&con), 0);
+}
+
+/// 撮り方は data_dir/capture.json に覚え、次の取り込みで OCR を作るときに Reader に教える。
+#[test]
+fn capture_is_remembered_and_given_to_the_next_reader() {
+    use std::cell::RefCell;
+    use titanokorys_core::ingest::{load_capture, CAPTURE_FILE};
+    use titanokorys_core::ocr::Capture;
+
+    struct Remembering {
+        given: Rc<RefCell<Vec<Option<Capture>>>>,
+        capture: Option<Capture>,
+    }
+    impl Reader for Remembering {
+        fn read_image(&mut self, path: &Path) -> Result<CacheData> {
+            self.capture = Some(Capture::Window { size: [1366, 768], rect: [64, 23, 1239, 697] });
+            FakeReader { calls: Rc::new(Cell::new(0)) }.read_image(path)
+        }
+        fn quick_header(&mut self, _path: &Path) -> Result<Option<Kind>> {
+            Ok(Some(Kind::ResultsOther))
+        }
+        fn capture(&self) -> Option<Capture> {
+            self.capture
+        }
+        fn set_capture(&mut self, capture: Option<Capture>) {
+            self.given.borrow_mut().push(capture);
+            self.capture = capture;
+        }
+    }
+    let t = tempfile::tempdir().unwrap();
+    let data = t.path().join("app");
+    let con = db::connect(&{
+        fs::create_dir_all(&data).unwrap();
+        data.join("wrc.db")
+    })
+    .unwrap();
+    let given = Rc::new(RefCell::new(Vec::new()));
+    let make = |given: Rc<RefCell<Vec<Option<Capture>>>>| {
+        Readers::new(move || Ok(Box::new(Remembering { given: given.clone(), capture: None }) as Box<dyn Reader>))
+    };
+    let src = write_images(&t.path().join("usb").join(WRC_FOLDER));
+    ingest(&paths(&data), &con, Some(&src), &mut make(given.clone()), |_: Progress| {}, &no_cancel()).unwrap();
+    let want = Capture::Window { size: [1366, 768], rect: [64, 23, 1239, 697] };
+    assert_eq!(load_capture(&data.join(CAPTURE_FILE)), Some(want));
+    assert_eq!(given.borrow().as_slice(), [None], "初めては覚えた撮り方が無い");
+
+    // 2 回目: キャッシュを消して OCR を作らせると、覚えた撮り方が教えられる
+    fs::remove_dir_all(data.join("ocr_cache")).unwrap();
+    ingest(&paths(&data), &con, None, &mut make(given.clone()), |_: Progress| {}, &no_cancel()).unwrap();
+    assert_eq!(given.borrow().as_slice(), [None, Some(want)]);
 }

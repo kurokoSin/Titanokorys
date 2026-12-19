@@ -16,7 +16,7 @@ use crate::images;
 use crate::import_state::{count_new, Counts};
 use crate::notice::Notice;
 use crate::master::{self, MasterFiles};
-use crate::ocr::{NotWrcAspect, OcrEngine, Reader};
+use crate::ocr::{Capture, NotWrcAspect, OcrEngine, Reader};
 use crate::runs::{build_runs, collect_vehicles, Run};
 use crate::screens::results::parse_results;
 use crate::screens::service::parse_service;
@@ -27,6 +27,8 @@ use crate::store::{run_key, save_runs, update_car_specs};
 
 /// OCR のキャッシュのフォルダ(data_dir の下)。
 const CACHE_DIR: &str = "ocr_cache";
+/// 前回の撮り方(ocr::Capture)を覚えるファイル(data_dir の下)。次の取り込みでは、これを先に試す。
+pub const CAPTURE_FILE: &str = "capture.json";
 
 /// 取り込みに使う場所。
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -75,12 +77,15 @@ pub struct Readers<'a> {
     make: Box<dyn FnMut() -> Result<Box<dyn Reader>> + 'a>,
     reader: Option<Box<dyn Reader>>,
     failed: Option<Notice>,
+    /// 撮り方を覚えるファイルと、作ったときに読んだ値
+    capture_file: Option<PathBuf>,
+    loaded: Option<Capture>,
 }
 
 impl<'a> Readers<'a> {
     /// 任意の作り方(テストでは fake の Reader を返す)。
     pub fn new(make: impl FnMut() -> Result<Box<dyn Reader>> + 'a) -> Self {
-        Readers { make: Box::new(make), reader: None, failed: None }
+        Readers { make: Box::new(make), reader: None, failed: None, capture_file: None, loaded: None }
     }
 
     /// 公式の ONNX Runtime と OCR のモデルで作る(rapidocr-core)。
@@ -94,6 +99,24 @@ impl<'a> Readers<'a> {
         })
     }
 
+    /// 撮り方を覚えるファイル。作るときに読んで Reader に教え、save_capture で書く。
+    fn use_capture_file(&mut self, path: PathBuf) {
+        self.capture_file = Some(path);
+    }
+
+    /// 撮り方が前回から変わっていたら書く(OCR を作っていなければ何もしない)。書けなくても取り込みは続ける。
+    fn save_capture(&mut self) {
+        let (Some(path), Some(reader)) = (&self.capture_file, &self.reader) else { return };
+        let now = reader.capture();
+        if now.is_some() && now != self.loaded {
+            if let Ok(text) = serde_json::to_string(&now) {
+                if fs::write(path, text).is_ok() {
+                    self.loaded = now;
+                }
+            }
+        }
+    }
+
     /// 作って返す。作れなければエラー(取り込みを止める)。一度作れなかったら、作り直さずに同じ理由を返す。
     fn reader(&mut self) -> Result<&mut dyn Reader> {
         if let Some(why) = &self.failed {
@@ -101,7 +124,11 @@ impl<'a> Readers<'a> {
         }
         if self.reader.is_none() {
             match (self.make)() {
-                Ok(r) => self.reader = Some(r),
+                Ok(mut r) => {
+                    self.loaded = self.capture_file.as_deref().and_then(load_capture);
+                    r.set_capture(self.loaded);
+                    self.reader = Some(r);
+                }
                 Err(e) => {
                     let why = Notice::of(&e);
                     self.failed = Some(why.clone());
@@ -114,6 +141,11 @@ impl<'a> Readers<'a> {
             None => Err(Notice::new("err-internal", &[]).into()),
         }
     }
+}
+
+/// 覚えた撮り方を読む。無い・壊れているときは None。
+pub fn load_capture(path: &Path) -> Option<Capture> {
+    serde_json::from_str(&fs::read_to_string(path).ok()?).ok()
 }
 
 /// OCR を準備できなかったときの注意(原因を入れる)。
@@ -175,10 +207,12 @@ pub fn ingest(
 ) -> Result<Report> {
     let mut report = Report::default();
     fs::create_dir_all(paths.data_dir.join(CACHE_DIR))?;
+    readers.use_capture_file(paths.data_dir.join(CAPTURE_FILE));
     if let Some(src) = src_dir {
         import_new(&paths.data_dir, con, src, readers, &mut report, &mut progress, cancel)?;
     }
     let shots = read_shots(&paths.data_dir, readers, &mut report, &mut progress, cancel)?;
+    readers.save_capture();
     report.images = shots.len();
 
     let files = MasterFiles::in_dir(&paths.master_dir);
@@ -324,6 +358,8 @@ fn cached_or_read(
 ) -> Result<Option<CacheData>> {
     let cache = data_dir.join(CACHE_DIR).join(format!("{sha}.json"));
     match shot::load_cache(&cache) {
+        // PC の画像で枠の無いキャッシュは、窓を撮った画像の枠を探す前のもの。読み直す
+        Some(CacheEntry::Data(data)) if data.source == shot::Source::Pc && data.frame.is_none() => {}
         Some(CacheEntry::Data(mut data)) => {
             // 0.1.0 のキャッシュにはアイコンの画素が無い。画像から足して覚える(OCR はしない)
             if add_icons(&mut data, path) {
@@ -362,7 +398,7 @@ fn cached_or_read(
 fn add_icons(data: &mut CacheData, path: &Path) -> bool {
     match classify_boxes(&data.boxes) {
         Kind::Service if data.weather_icon.is_none() || data.condition_icon.is_none() => {
-            let read = icons::with_frame(path, |f| (icons::icon_pixels(f), icons::condition_pixels(f)));
+            let read = icons::with_frame(path, data.frame, |f| (icons::icon_pixels(f), icons::condition_pixels(f)));
             let (weather, condition) = read.ok().flatten().unwrap_or_default();
             data.weather_icon = Some(weather);
             data.condition_icon = Some(condition);
@@ -370,7 +406,7 @@ fn add_icons(data: &mut CacheData, path: &Path) -> bool {
         }
         Kind::Stages if data.cards.is_none() => {
             let boxes = &data.boxes;
-            data.cards = Some(icons::with_frame(path, |f| icons::find_cards(f, boxes)).ok().flatten().unwrap_or_default());
+            data.cards = Some(icons::with_frame(path, data.frame, |f| icons::find_cards(f, boxes)).ok().flatten().unwrap_or_default());
             true
         }
         _ => false,
@@ -453,6 +489,7 @@ pub fn count_with_readers(
     cancel: &AtomicBool,
 ) -> Result<Option<Counts>> {
     let mut failure: Option<anyhow::Error> = None;
+    readers.use_capture_file(data_dir.join(CAPTURE_FILE));
     let counts = count_new(
         folder,
         data_dir,
@@ -470,6 +507,7 @@ pub fn count_with_readers(
         },
         cancel,
     )?;
+    readers.save_capture();
     match failure {
         Some(e) => Err(e),
         None => Ok(counts),

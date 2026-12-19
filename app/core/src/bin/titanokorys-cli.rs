@@ -43,12 +43,13 @@ fn run_icons(files: &[String]) -> Result<()> {
                 titanokorys_core::shot::load_cache(&d.join("ocr_cache").join(format!("{sha}.json")))
             })
             .and_then(titanokorys_core::shot::CacheEntry::into_data)
-            .map(|c| c.boxes)
+            .map(|c| (c.boxes, c.frame))
             .unwrap_or_default();
+        let (boxes, frame) = boxes;
         let line = |what: &str, got: Option<&str>, px: &[[u8; 3]]| {
             println!("{what}\t{}\t{}\t{f}", got.unwrap_or("-"), icons::to_hex(px));
         };
-        let read = icons::with_frame(std::path::Path::new(f), |frame| {
+        let read = icons::with_frame(std::path::Path::new(f), frame, |frame| {
             (icons::icon_pixels(frame), icons::condition_pixels(frame), icons::find_cards(frame, &boxes))
         })?;
         let Some((weather, condition, cards)) = read else {

@@ -36,6 +36,8 @@ The app works with the English display of the PS5 version. The language of the a
 
 On the PS5, open the **Media Gallery**, select the screenshots, press the **…** (more options) button, and choose **Copy to USB drive**. Then connect the USB drive to your PC. The labels may differ slightly depending on the version of the PS5 system software.
 
+You can also import screenshots of your PC screen showing the PS5 picture (for example, a capture card and the OBS preview). The window frame and the taskbar can be in the picture: if the game picture has black bars on its left and right (or top and bottom), the app reads what is between them. The time is taken from the date and time in the file name (such as `Screenshot 2026-12-19 212251.png`). The app remembers how your last screenshots were taken and tries that first next time.
+
 ### 3. Import in the app
 
 1. Open the app and choose **Import** in the menu.

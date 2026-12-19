@@ -76,11 +76,15 @@ pub struct CacheData {
     /// STAGES 画面のカードのアイコン(icons::find_cards)。None = まだ読んでいない。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cards: Option<Vec<CardIcons>>,
+    /// PC で撮った画像の、読んだ枠 [x, y, 幅, 高さ](画像の中のゲームの画面)。PS5 は None。
+    /// PC の画像でこれが無いキャッシュは、窓を撮った画像の枠を探す前に作ったものなので読み直す。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frame: Option<[u32; 4]>,
 }
 
 impl CacheData {
     pub fn new(boxes: Vec<OcrBox>, left_strip: Vec<[u8; 3]>, source: Source) -> Self {
-        CacheData { version: CACHE_VERSION, boxes, left_strip, spec_boxes: None, name_boxes: None, source, weather_icon: None, condition_icon: None, cards: None }
+        CacheData { version: CACHE_VERSION, boxes, left_strip, spec_boxes: None, name_boxes: None, source, weather_icon: None, condition_icon: None, cards: None, frame: None }
     }
 }
 
@@ -102,7 +106,7 @@ pub struct Shot {
     pub cards: Vec<CardIcons>,
 }
 
-/// キャッシュの中身。`Unsupported` は WRC の大きさでなかった画像の記録(`{"version":1,"unsupported":true}`)で、
+/// キャッシュの中身。`Unsupported` は WRC の大きさでなかった画像の記録(`{"version":1,"unsupported":true,"window":true}`)で、
 /// 読み直さずに飛ばすためのもの。
 #[derive(Debug, Clone, PartialEq)]
 pub enum CacheEntry {
@@ -120,11 +124,13 @@ impl CacheEntry {
     }
 }
 
-/// 大きさが WRC でない画像の記録。フィールドの順は決まった形(`{"version":1,"unsupported":true}`)のまま。
+/// 大きさが WRC でない画像の記録。フィールドの順は決まった形(`{"version":1,"unsupported":true,"window":true}`)のまま。
+/// window は、窓を撮った画像の枠も探したうえでの記録という印。無い記録(0.2.0 より前)は読み直す。
 #[derive(Serialize)]
 struct UnsupportedFile {
     version: u32,
     unsupported: bool,
+    window: bool,
 }
 
 /// キャッシュを読む。無い・壊れている・version が違うときは None。
@@ -133,7 +139,8 @@ pub fn load_cache(path: &Path) -> Option<CacheEntry> {
     let value: serde_json::Value = serde_json::from_str(&text).ok()?;
     if value.get("unsupported") == Some(&serde_json::Value::Bool(true)) {
         let version = value.get("version").and_then(|v| v.as_u64());
-        return (version == Some(u64::from(CACHE_VERSION))).then_some(CacheEntry::Unsupported);
+        let window = value.get("window") == Some(&serde_json::Value::Bool(true));
+        return (version == Some(u64::from(CACHE_VERSION)) && window).then_some(CacheEntry::Unsupported);
     }
     let data: CacheData = serde_json::from_value(value).ok()?;
     (data.version == CACHE_VERSION).then_some(CacheEntry::Data(data))
@@ -146,7 +153,7 @@ pub fn save_cache(path: &Path, data: &CacheData) -> anyhow::Result<()> {
 
 /// 大きさが WRC でない画像だと覚える(次の取り込みでは OCR を呼ばない)。
 pub fn save_unsupported(path: &Path) -> anyhow::Result<()> {
-    let text = serde_json::to_string(&UnsupportedFile { version: CACHE_VERSION, unsupported: true })?;
+    let text = serde_json::to_string(&UnsupportedFile { version: CACHE_VERSION, unsupported: true, window: true })?;
     write_atomic(path, text.as_bytes())?;
     Ok(())
 }
@@ -254,6 +261,8 @@ mod tests {
         let cases = [
             ("EA SPORTS™ WRC_20261209230323.png", "2026-12-09 23:03:23"),
             ("EA SPORTS™ WRC_20261209225647_1.png", "2026-12-09 22:56:47"),
+            // Windows の画面のスクリーンショット(PS5 の画面を PC に映して撮ったもの)
+            ("スクリーンショット 2026-12-19 212251.png", "2026-12-19 21:22:51"),
             ("Screenshot 2026-12-09 230323.png", "2026-12-09 23:03:23"),
             ("スクリーンショット 2026-12-09 230323.png", "2026-12-09 23:03:23"),
             ("2026-12-09 23-03-23.png", "2026-12-09 23:03:23"),
@@ -304,9 +313,12 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let q = dir.path().join("x.json");
         save_unsupported(&q).unwrap();
-        assert_eq!(std::fs::read_to_string(&q).unwrap(), r#"{"version":1,"unsupported":true}"#);
+        assert_eq!(std::fs::read_to_string(&q).unwrap(), r#"{"version":1,"unsupported":true,"window":true}"#);
         assert_eq!(load_cache(&q), Some(CacheEntry::Unsupported));
         assert_eq!(load_cache(&q).and_then(CacheEntry::into_data), None);
+        // 窓の枠を探す前の記録は、読み直すために無いものとする
+        std::fs::write(&q, r#"{"version":1,"unsupported":true}"#).unwrap();
+        assert_eq!(load_cache(&q), None);
     }
 
     #[test]

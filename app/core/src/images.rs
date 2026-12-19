@@ -191,6 +191,18 @@ impl AppImages {
     }
 }
 
+/// 対象外の記録の版。窓を撮った画像(黒帯の中にゲームの画面)を読めるようになる前の「対象外」は、一度だけ忘れて調べ直す。
+const SKIPPED_REV: &str = "2";
+
+fn forget_old_skips(con: &Connection) -> Result<()> {
+    let rev: Option<String> = con.query_row("SELECT value FROM meta WHERE key = 'skipped_rev'", [], |r| r.get(0)).ok();
+    if rev.as_deref() != Some(SKIPPED_REV) {
+        con.execute("DELETE FROM skipped_images", [])?;
+        con.execute("INSERT OR REPLACE INTO meta VALUES ('skipped_rev', ?1)", [SKIPPED_REV])?;
+    }
+    Ok(())
+}
+
 fn is_skipped(con: &Connection, path: &Path, size: u64, mtime: i64) -> Result<bool> {
     let n: i64 = con.query_row(
         "SELECT COUNT(*) FROM skipped_images WHERE path = ?1 AND size = ?2 AND mtime = ?3",
@@ -254,6 +266,7 @@ pub fn scan(
     mut progress: impl FnMut(usize, usize),
     mut header_check: impl FnMut(&Path) -> Option<bool>,
 ) -> Result<Option<Scan>> {
+    forget_old_skips(con)?;
     let in_wrc_folder = wrc_folder(dir).is_some();
     let files = candidates(dir);
     let total = files.len();

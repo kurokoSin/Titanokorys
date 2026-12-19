@@ -155,8 +155,14 @@ pub fn find_cards(frame: &RgbImage, boxes: &[OcrBox]) -> Vec<CardIcons> {
 
 /// 画像ファイルを 16:9 の画面にして渡す(キャッシュに無い古い画面のため)。
 /// 16:9 でない画像(PC 版の枠付きなど)は位置が決まらないので None。
-pub fn with_frame<T>(path: &Path, f: impl FnOnce(&RgbImage) -> T) -> Result<Option<T>> {
+pub fn with_frame<T>(path: &Path, frame: Option<[u32; 4]>, f: impl FnOnce(&RgbImage) -> T) -> Result<Option<T>> {
     let img = image::open(path)?.to_rgb8();
+    // 読んだ枠(キャッシュの frame)、無ければ黒帯に挟まれた画面、どちらも無ければ 16:9 の画像そのもの
+    if let Some([x, y, w, h]) = frame.or_else(|| crate::ocr::find_game_rect(&img)) {
+        if x + w <= img.width() && y + h <= img.height() {
+            return Ok(Some(f(&image::imageops::crop_imm(&img, x, y, w, h).to_image())));
+        }
+    }
     if !crate::ocr::is_16_9(img.width(), img.height()) {
         return Ok(None);
     }

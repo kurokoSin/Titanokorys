@@ -5,6 +5,7 @@ use std::path::Path;
 
 use anyhow::{Error, Result};
 use image::{imageops, RgbImage};
+use serde::{Deserialize, Serialize};
 use rapidocr_core::config::PipelineConfig;
 use rapidocr_core::model::{model_set_by_name, ModelCache};
 use rapidocr_core::runtime::OcrRuntime;
@@ -44,6 +45,12 @@ pub trait Reader {
     /// 見出し(左上)だけを読んで、WRC の画面かを調べる。WRC の見出しでなければ None。
     /// 画面の種類は見出しの範囲だけで判定するので、結果画面は Standings / Splits を区別せず ResultsOther になる。
     fn quick_header(&mut self, path: &Path) -> Result<Option<Kind>>;
+    /// いまの撮り方(最後に読めた画像のもの)。覚えない実装は None。
+    fn capture(&self) -> Option<Capture> {
+        None
+    }
+    /// 前回の撮り方を教える(先に試す)。
+    fn set_capture(&mut self, _capture: Option<Capture>) {}
 }
 
 /// 16:9 か(±1%)。
@@ -79,6 +86,96 @@ pub fn crop_16_9(img: &RgbImage) -> RgbImage {
 fn crop_rect(img: &RgbImage, center: bool) -> RgbImage {
     let (x, y, w, h) = max_16_9_rect(img.width(), img.height(), center);
     imageops::crop_imm(img, x, y, w, h).to_image()
+}
+
+/// 撮り方(読む枠の決め方)。取り込みのたびに data_dir/capture.json に覚え、次はそれを先に試す。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Capture {
+    /// PS5 のスクリーンショット(1920×1080 / 3840×2160)
+    Ps5,
+    /// PC の画面を撮ったもの。窓の中に黒帯つきでゲームの画面がある(OBS のプレビューなど)。
+    /// size は画像の大きさ、rect は画像の中のゲームの画面 [x, y, 幅, 高さ]
+    Window { size: [u32; 2], rect: [u32; 4] },
+    /// 16:9 の画像をそのまま(PC 版)
+    Full,
+    /// 16:9 でない画像の中央の 16:9(PC 版)
+    Center,
+    /// 16:9 でない画像の左上の 16:9(PC 版)
+    TopLeft,
+}
+
+/// 黒帯とみなす明るさ(RGB のどれもこれ以下)。
+const BAR_BLACK: u8 = 3;
+/// 帯の列(行)とみなす、真ん中の範囲で黒い画素の割合。
+const BAR_SHARE: f64 = 0.98;
+/// 黒帯の幅の下限(画素)。
+const BAR_MIN: u32 = 4;
+
+/// 画像の中の、黒帯に挟まれたゲームの画面 [x, y, 幅, 高さ](OBS のプレビューの窓を撮ったものなど)。
+/// 左右の帯(上下の帯)を探し、帯の黒が続く範囲を画面の高さ(幅)とする。16:9(±2%)でなければ None。
+pub fn find_game_rect(img: &RgbImage) -> Option<[u32; 4]> {
+    let (w, h) = img.dimensions();
+    let black = |x: u32, y: u32| img.get_pixel(x, y).0.iter().all(|&v| v <= BAR_BLACK);
+    let ok = |[_, _, cw, ch]: [u32; 4]| {
+        let ratio = cw as f64 / ch.max(1) as f64;
+        (ratio / (16.0 / 9.0) - 1.0).abs() <= 0.02 && !(cw == w && ch == h) && cw >= 320
+    };
+    // 左右の帯(u = x、v = y)と、上下の帯(u = y、v = x)
+    let pillar = bars(w, h, &|u, v| black(u, v))
+        .and_then(|(u0, u1, spans)| spans.into_iter().map(|(v0, v1)| [u0, v0, u1 - u0, v1 - v0]).find(|r| ok(*r)));
+    pillar.or_else(|| {
+        bars(h, w, &|u, v| black(v, u))
+            .and_then(|(u0, u1, spans)| spans.into_iter().map(|(v0, v1)| [v0, u0, v1 - v0, u1 - u0]).find(|r| ok(*r)))
+    })
+}
+
+/// 帯に挟まれた範囲 [u0, u1) と、v の範囲 [v0, v1) の候補。
+type Bars = (u32, u32, Vec<(u32, u32)>);
+
+/// u 方向の両側に黒帯があれば、帯に挟まれた範囲 [u0, u1) と、帯の黒が続く v の範囲 [v0, v1) の候補を返す。
+/// 帯かどうかは v の真ん中 30〜70% で調べる。帯には吹き出しなどが重なることがあるので、v の範囲は
+/// 両側の帯を合わせた範囲・左(上)の帯・右(下)の帯・重なる範囲の順に候補にする(16:9 になるものを呼び出し側が選ぶ)。
+fn bars(nu: u32, nv: u32, black: &dyn Fn(u32, u32) -> bool) -> Option<Bars> {
+    let (b0, b1) = ((nv as f64 * 0.3) as u32, (nv as f64 * 0.7) as u32);
+    if b1 <= b0 || nu < 2 * BAR_MIN + 1 {
+        return None;
+    }
+    let is_bar = |u: u32| {
+        let n = (b0..b1).filter(|&v| black(u, v)).count();
+        n as f64 >= (b1 - b0) as f64 * BAR_SHARE
+    };
+    let bar: Vec<bool> = (0..nu).map(is_bar).collect();
+    // 帯でない列のいちばん長い続き
+    let (mut best, mut start) = ((0u32, 0u32), None);
+    for u in 0..=nu {
+        let content = u < nu && !bar[u as usize];
+        match (content, start) {
+            (true, None) => start = Some(u),
+            (false, Some(s)) => {
+                if u - s > best.1 - best.0 {
+                    best = (s, u);
+                }
+                start = None;
+            }
+            _ => {}
+        }
+    }
+    let (u0, u1) = best;
+    let bar_run = |range: &mut dyn Iterator<Item = u32>| range.take_while(|&u| bar[u as usize]).count() as u32;
+    if u1 <= u0 || bar_run(&mut (0..u0).rev()) < BAR_MIN || bar_run(&mut (u1..nu)) < BAR_MIN {
+        return None;
+    }
+    // 帯の中の 1 列で、真ん中から黒が続く範囲(両側の帯で狭いほう)
+    let extent = |u: u32| {
+        let mid = (b0 + b1) / 2;
+        let top = (0..=mid).rev().take_while(|&v| black(u, v)).last().unwrap_or(mid);
+        let bottom = (mid..nv).take_while(|&v| black(u, v)).last().map_or(mid, |v| v + 1);
+        (top, bottom)
+    };
+    let (l, r) = (extent(u0 - 2), extent(u1 + 1));
+    let spans = vec![(l.0.min(r.0), l.1.max(r.1)), l, r, (l.0.max(r.0), l.1.min(r.1))];
+    Some((u0, u1, spans))
 }
 
 /// 解像度から撮影元を決める。PS5 は 1920×1080 / 3840×2160 の 16:9 だけ。
@@ -124,14 +221,18 @@ fn round_to(v: f64, digits: i32) -> f64 {
     (v * k).round() / k
 }
 
-/// 読む枠(16:9 の画像)と撮影元。
+/// 読む枠(16:9 の画像)と撮影元・撮り方・画像の中の枠。
 struct Frame {
     image: RgbImage,
     source: Source,
+    capture: Capture,
+    rect: [u32; 4],
 }
 
 pub struct OcrEngine {
     ocr: RapidOcr,
+    /// 前回の撮り方(これを先に試す)
+    capture: Option<Capture>,
 }
 
 impl OcrEngine {
@@ -158,7 +259,7 @@ impl OcrEngine {
         cfg.inference = cfg.inference.with_intra_threads(threads);
         let ocr = RapidOcr::new_with_runtime(cfg, &runtime)
             .map_err(|e| Notice::new("notice-ocr-init", &[("error", &format!("{e:#}"))]))?;
-        Ok(OcrEngine { ocr })
+        Ok(OcrEngine { ocr, capture: None })
     }
 
     /// 範囲 region(画像全体に対する 0〜1)を OCR する。座標は画像全体に対する 0〜1(Python 版 ocr_region)。
@@ -200,27 +301,52 @@ impl OcrEngine {
         Ok((kind != Kind::Other).then_some(kind))
     }
 
-    /// 非 16:9 の PC 版(試験的)の候補を見出しで試す。中央の最大の 16:9、だめなら左上に寄せた 16:9 の順。
-    fn pc_candidate(&mut self, full: &RgbImage) -> Result<Option<(RgbImage, Kind)>> {
-        for center in [true, false] {
-            let cand = crop_rect(full, center);
-            if let Some(kind) = self.header_kind(&cand)? {
-                return Ok(Some((cand, kind)));
+    /// 読む枠を決める。見出しを読んだときはその種類も返す。どれでもなければ NotWrcAspect。
+    ///
+    /// 1. PS5 の解像度はそのまま。
+    /// 2. 黒帯に挟まれた画面(窓を撮ったもの)は、前回と同じ大きさ・位置なら確かめずに、違えば見出しを確かめて使う。
+    /// 3. 16:9 はそのまま(見出しは見ない)。
+    /// 4. それ以外は中央・左上の 16:9 を見出しで試す(前回の撮り方を先に)。
+    fn frame_for(&mut self, full: RgbImage) -> Result<(Frame, Option<Kind>)> {
+        let (w, h) = full.dimensions();
+        let whole = [0, 0, w, h];
+        if source_of(w, h) == Source::Ps5 {
+            return Ok((Frame { image: full, source: Source::Ps5, capture: Capture::Ps5, rect: whole }, None));
+        }
+        let remembered = match self.capture {
+            Some(Capture::Window { size, rect }) if size == [w, h] => Some(rect),
+            _ => None,
+        };
+        let found = find_game_rect(&full);
+        let mut rects: Vec<[u32; 4]> = found.into_iter().collect();
+        if let Some(r) = remembered.filter(|r| Some(*r) != found) {
+            rects.push(r);
+        }
+        for rect in rects {
+            let image = imageops::crop_imm(&full, rect[0], rect[1], rect[2], rect[3]).to_image();
+            // 前回と同じ枠が見つかったら確かめない。それ以外(新しい枠・見つからなかった前回の枠)は見出しで確かめる
+            let trusted = Some(rect) == remembered && Some(rect) == found;
+            let kind = if trusted { None } else { self.header_kind(&image)? };
+            if trusted || kind.is_some() {
+                let capture = Capture::Window { size: [w, h], rect };
+                return Ok((Frame { image, source: Source::Pc, capture, rect }, kind));
             }
         }
-        Ok(None)
-    }
-
-    /// 読む枠を決める。16:9 はそのまま(見出しは見ない)。それ以外は PC 版として候補を試す。
-    fn frame_for(&mut self, full: RgbImage) -> Result<Frame> {
-        let (w, h) = full.dimensions();
         if is_16_9(w, h) {
-            return Ok(Frame { source: source_of(w, h), image: full });
+            return Ok((Frame { image: full, source: Source::Pc, capture: Capture::Full, rect: whole }, None));
         }
-        match self.pc_candidate(&full)? {
-            Some((image, _)) => Ok(Frame { image, source: Source::Pc }),
-            None => Err(NotWrcAspect { width: w, height: h }.into()),
+        let mut order = [Capture::Center, Capture::TopLeft];
+        if self.capture == Some(Capture::TopLeft) {
+            order.reverse();
         }
+        for capture in order {
+            let (x, y, cw, ch) = max_16_9_rect(w, h, capture == Capture::Center);
+            let image = imageops::crop_imm(&full, x, y, cw, ch).to_image();
+            if let Some(kind) = self.header_kind(&image)? {
+                return Ok((Frame { image, source: Source::Pc, capture, rect: [x, y, cw, ch] }, Some(kind)));
+            }
+        }
+        Err(NotWrcAspect { width: w, height: h }.into())
     }
 }
 
@@ -233,7 +359,8 @@ fn open_rgb(path: &Path) -> Result<RgbImage> {
 
 impl Reader for OcrEngine {
     fn read_image(&mut self, path: &Path) -> Result<CacheData> {
-        let frame = self.frame_for(open_rgb(path)?)?;
+        let (frame, _) = self.frame_for(open_rgb(path)?)?;
+        self.capture = Some(frame.capture);
         let norm = to_ocr_size(&frame.image);
         let boxes = self.ocr_region(&norm, FULL_REGION)?;
         let strip = left_strip(&norm);
@@ -257,16 +384,32 @@ impl Reader for OcrEngine {
             weather_icon: (kind == Kind::Service).then(|| crate::icons::icon_pixels(&frame.image)),
             condition_icon: (kind == Kind::Service).then(|| crate::icons::condition_pixels(&frame.image)),
             cards,
+            frame: (frame.source == Source::Pc).then_some(frame.rect),
         })
     }
 
     fn quick_header(&mut self, path: &Path) -> Result<Option<Kind>> {
-        let full = open_rgb(path)?;
-        let (w, h) = full.dimensions();
-        if is_16_9(w, h) {
-            return self.header_kind(&full);
+        let (frame, kind) = match self.frame_for(open_rgb(path)?) {
+            Ok(r) => r,
+            Err(e) if e.downcast_ref::<NotWrcAspect>().is_some() => return Ok(None),
+            Err(e) => return Err(e),
+        };
+        let kind = match kind {
+            Some(k) => Some(k),
+            None => self.header_kind(&frame.image)?,
+        };
+        if kind.is_some() {
+            self.capture = Some(frame.capture);
         }
-        Ok(self.pc_candidate(&full)?.map(|(_, kind)| kind))
+        Ok(kind)
+    }
+
+    fn capture(&self) -> Option<Capture> {
+        self.capture
+    }
+
+    fn set_capture(&mut self, capture: Option<Capture>) {
+        self.capture = capture;
     }
 }
 
@@ -313,6 +456,47 @@ mod tests {
         imageops::replace(&mut canvas, &frame, 320, 0);
         assert_eq!(crop_16_9(&canvas), frame);
         assert_eq!(crop_16_9(&frame), frame);
+    }
+
+    /// 窓を撮った画像: 上にタイトルバー、下にタスクバー、ゲームの画面の左右(または上下)に黒帯。
+    fn window_shot(size: (u32, u32), rect: [u32; 4], client: (u32, u32)) -> RgbImage {
+        let mut img = solid(size.0, size.1, [40, 40, 44]);
+        imageops::replace(&mut img, &solid(size.0, client.1 - client.0, [0, 0, 0]), 0, client.0 as i64);
+        let mut game = RgbImage::new(rect[2], rect[3]);
+        for (x, y, p) in game.enumerate_pixels_mut() {
+            *p = Rgb([10 + (x % 200) as u8, 10 + (y % 200) as u8, 30]);
+        }
+        imageops::replace(&mut img, &game, rect[0] as i64, rect[1] as i64);
+        img
+    }
+
+    #[test]
+    fn game_rect_is_found_between_black_bars() {
+        // OBS のプレビューを撮った 1366×768(実物と同じ配置)
+        let img = window_shot((1366, 768), [64, 23, 1239, 697], (23, 720));
+        assert_eq!(find_game_rect(&img), Some([64, 23, 1239, 697]));
+        // 右の帯の下のほうに吹き出しが重なっても、左の帯で高さが決まる
+        let mut img = img;
+        imageops::replace(&mut img, &solid(106, 28, [60, 60, 60]), 1260, 678);
+        assert_eq!(find_game_rect(&img), Some([64, 23, 1239, 697]));
+        // 上下に黒帯(窓が縦長)
+        let mut img = solid(1000, 900, [40, 40, 44]);
+        imageops::replace(&mut img, &solid(960, 860, [0, 0, 0]), 20, 20);
+        let game = window_shot((960, 540), [0, 0, 960, 540], (0, 540));
+        imageops::replace(&mut img, &game, 20, 180);
+        assert_eq!(find_game_rect(&img), Some([20, 180, 960, 540]));
+        // 黒帯の無い画像・16:9 でない枠は None
+        assert_eq!(find_game_rect(&window_shot((1920, 1080), [0, 0, 1920, 1080], (0, 1080))), None);
+        assert_eq!(find_game_rect(&window_shot((1366, 768), [64, 23, 900, 697], (23, 720))), None);
+    }
+
+    #[test]
+    fn capture_is_saved_as_tagged_json() {
+        let c = Capture::Window { size: [1366, 768], rect: [64, 23, 1239, 697] };
+        let text = serde_json::to_string(&c).unwrap();
+        assert_eq!(text, r#"{"kind":"window","size":[1366,768],"rect":[64,23,1239,697]}"#);
+        assert_eq!(serde_json::from_str::<Capture>(&text).unwrap(), c);
+        assert_eq!(serde_json::to_string(&Capture::Ps5).unwrap(), r#"{"kind":"ps5"}"#);
     }
 
     #[test]
