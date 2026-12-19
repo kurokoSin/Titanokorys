@@ -38,9 +38,20 @@ pub const HAZARDS: [(&str, &str, &str, &str); 8] = [
     ("surface", "hazard-surface", "", "hazard-surface-todo"),
 ];
 
-/// 種類 → HAZARDS の行。
+/// 練習の分析(弱点の傾向・鍛えるステージ)だけで数える要素: (種類, 名前の文言のキー, 帯の印, 見直すことの文言のキー)。
+/// ステージ画面の印・ひとことには使わない(込み合うため)。
+pub const MARKS: [(&str, &str, &str, &str); 6] = [
+    ("bridge", "mark-bridge", "", "mark-bridge-todo"),
+    ("slw", "mark-slw", "", "mark-slw-todo"),
+    ("sdn", "mark-sdn", "", "mark-sdn-todo"),
+    ("long", "mark-long", "", "mark-long-todo"),
+    ("short", "mark-short", "", "mark-short-todo"),
+    ("gentle", "mark-gentle", "", "mark-gentle-todo"),
+];
+
+/// 種類 → HAZARDS(か MARKS)の行。
 pub fn hazard_info(kind: &str) -> (&'static str, &'static str, &'static str, &'static str) {
-    HAZARDS.iter().copied().find(|h| h.0 == kind).expect("HAZARDS にある種類")
+    HAZARDS.iter().chain(MARKS.iter()).copied().find(|h| h.0 == kind).expect("HAZARDS か MARKS にある種類")
 }
 
 /// 注意する要素の名前(言語に合わせて)。
@@ -190,6 +201,43 @@ pub fn hazards(notes: &[(f64, String)]) -> Vec<Hazard> {
         } else if m.is_some() {
             last_crest = None;
         }
+    }
+    out
+}
+
+fn word_re(word: &'static str) -> Regex {
+    Regex::new(&format!(r"\b{word}\b")).expect("正規表現")
+}
+
+fn short_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r"\b(?:shrt|Vshrt)\b").expect("正規表現"))
+}
+
+fn long_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r"\b(?:lg|Vlg|Xlg|XXlg)\b").expect("正規表現"))
+}
+
+/// ペースノート → 練習の分析だけで数える要素(MARKS)の一覧。橋・減速(slw)・急に現れる(sdn)は記号があれば、
+/// 長いコーナー(lg 以上。Hlg は含めない)・短いコーナー(shrt・Vshrt)・緩いカーブ(4 より緩い: 5・6・sl・flt)はコーナーの行だけ。
+pub fn marks(notes: &[(f64, String)]) -> Vec<Hazard> {
+    static WORDS: OnceLock<[(&str, Regex); 3]> = OnceLock::new();
+    let words = WORDS.get_or_init(|| [("bridge", word_re("Bridge")), ("slw", word_re("slw")), ("sdn", word_re("sdn"))]);
+    let mut out = Vec::new();
+    for (km, note) in notes {
+        let m = corner_match(note);
+        let mut kinds: Vec<&'static str> = words.iter().filter(|(_, re)| re.is_match(note)).map(|(k, _)| *k).collect();
+        if m.is_some() && long_re().is_match(note) {
+            kinds.push("long");
+        }
+        if m.is_some() && short_re().is_match(note) {
+            kinds.push("short");
+        }
+        if m.is_some_and(|(_, k)| angle_of(k) < HARD) {
+            kinds.push("gentle");
+        }
+        out.extend(kinds.into_iter().map(|kind| Hazard { km: *km, kind, note: note.clone() }));
     }
     out
 }
@@ -472,6 +520,13 @@ mod tests {
     fn corner_symbols_follow_the_python_patterns() {
         let cs = corners(&notes(&[(0.1, "R4 ⊕ L3"), (0.2, "LR3"), (0.3, "L3a"), (0.4, "Lhp aqt"), (0.5, "Rhp open")]));
         assert_eq!(cs.iter().map(|c| (c.lr, c.angle)).collect::<Vec<_>>(), vec![('R', 38), ('L', 200), ('R', 140)]);
+    }
+
+    #[test]
+    fn marks_for_the_insights() {
+        let m = marks(&notes(&[(1.0, "Bridge slw 100"), (2.0, "sdn R2 lg"), (3.0, "L6 Hlg"), (4.0, "Rsl Vlg"), (5.0, "L3"), (6.0, "R3 Vshrt"), (7.0, "shrt")]));
+        let got: Vec<(f64, &str)> = m.iter().map(|h| (h.km, h.kind)).collect();
+        assert_eq!(got, [(1.0, "bridge"), (1.0, "slw"), (2.0, "sdn"), (2.0, "long"), (3.0, "gentle"), (4.0, "long"), (4.0, "gentle"), (6.0, "short")]);
     }
 
     #[test]

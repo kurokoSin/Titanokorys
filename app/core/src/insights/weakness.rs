@@ -9,7 +9,7 @@ use serde::Serialize;
 use super::{
     Combo, BOOT, CLEAR_WEAK, DENSE, MIN_CAT_SECTIONS, MIN_CAT_STAGES, MIN_SURFACE_COMBOS, MIN_WEAK_RUNS, SURFACES, WEAK_RATIO,
 };
-use crate::charts::course::{corners, course_km, fast_zones, hazard_name, hazard_todo, hazards, section_bounds, Hazard, HARD, HAZARDS};
+use crate::charts::course::{corners, course_km, fast_zones, hazard_name, hazard_todo, hazards, marks, section_bounds, Hazard, HARD, HAZARDS, MARKS};
 use crate::charts::fmt::{esc, fmt_g};
 use crate::charts::runs::Run;
 use crate::charts::stats::{median, py_sum, quantile, ticks};
@@ -33,7 +33,7 @@ pub fn cats(tr: Tr) -> Vec<Cat> {
         Cat { key: "fast", name: tr.t("cat-fast", &[]), todo: tr.t("kind-todo-fast", &[]) },
         Cat { key: "dense", name: tr.t("cat-dense", &[]), todo: tr.t("kind-todo-corners", &[]) },
     ];
-    for (kind, ..) in HAZARDS {
+    for (kind, ..) in HAZARDS.iter().chain(MARKS.iter()) {
         let name = tr.t("cat-many", &[("name", txt(hazard_name(tr, kind)))]);
         out.push(Cat { key: kind, name, todo: hazard_todo(tr, kind) });
     }
@@ -58,7 +58,8 @@ pub fn section_features(combo: &Combo, med: &[(i64, f64)]) -> Vec<(i64, Vec<Feat
         return feats;
     }
     let cs = corners(&combo.notes);
-    let hz: Vec<Hazard> = hazards(&combo.notes);
+    let mut hz: Vec<Hazard> = hazards(&combo.notes);
+    hz.extend(marks(&combo.notes));
     let total = course_km(&combo.notes, combo.length_km);
     let zones = fast_zones(&cs, total);
     let hard: Vec<f64> = cs.iter().filter(|c| c.angle >= HARD).map(|c| c.km).collect();
@@ -597,7 +598,8 @@ mod tests {
         assert_eq!(c[0].key, "start");
         assert_eq!(c[1].key, "fast");
         assert_eq!(c[2].key, "dense");
-        assert_eq!(c.len(), 3 + HAZARDS.len());
+        assert_eq!(c.len(), 3 + HAZARDS.len() + MARKS.len());
+        assert_eq!(c.last().map(|x| x.name.as_str()), Some("緩いカーブ(5・6・sl・flt)が多い区間"));
         assert_eq!(c[3].name, "直角が多い区間");
         assert_eq!(cats(Tr(crate::settings::Lang::En))[3].name, "Section with many right angles");
     }

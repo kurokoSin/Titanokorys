@@ -10,7 +10,7 @@ use serde::Serialize;
 
 use super::weakness::{is_weak, Row, Weakness};
 use super::{surface_group, surface_label, DENSE};
-use crate::charts::course::{corners, course_km, fast_zones, hazard_name, hazards, Corner, HARD};
+use crate::charts::course::{corners, course_km, fast_zones, hazard_name, hazards, marks, Corner, HARD};
 use crate::charts::fmt::py_float;
 use crate::charts::stats::{first_mode, mean_exact, py_sum};
 use crate::charts::verdict::{item, verdict, Item, Verdict};
@@ -69,7 +69,8 @@ pub struct Drill {
 /// 密度は後で全ステージの平均と比べて種類に直す。
 fn window_features(notes: &[(f64, String)], length_km: Option<f64>) -> Vec<HashMap<&'static str, f64>> {
     let cs: Vec<Corner> = corners(notes);
-    let hz = hazards(notes);
+    let mut hz = hazards(notes);
+    hz.extend(marks(notes));
     let total = course_km(notes, length_km);
     let zones = fast_zones(&cs, total);
     let hard: Vec<f64> = cs.iter().filter(|c| c.angle >= HARD).map(|c| c.km).collect();
