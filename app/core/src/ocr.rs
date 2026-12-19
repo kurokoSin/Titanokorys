@@ -238,13 +238,15 @@ impl Reader for OcrEngine {
         let boxes = self.ocr_region(&norm, FULL_REGION)?;
         let strip = left_strip(&norm);
         // 諸元と車名は元の解像度の枠から切り出して読む(縮めると数字を読み違える)
-        let (spec_boxes, name_boxes) = if classify_boxes(&boxes) == Kind::Vehicle {
+        let kind = classify_boxes(&boxes);
+        let (spec_boxes, name_boxes) = if kind == Kind::Vehicle {
             let spec = self.ocr_region(&frame.image, SPEC_REGION)?;
             let name = self.ocr_region(&frame.image, NAME_REGION)?;
             (Some(spec), Some(name))
         } else {
             (None, None)
         };
+        let cards = (kind == Kind::Stages).then(|| crate::icons::find_cards(&frame.image, &boxes));
         Ok(CacheData {
             version: CACHE_VERSION,
             boxes,
@@ -252,6 +254,9 @@ impl Reader for OcrEngine {
             spec_boxes,
             name_boxes,
             source: frame.source,
+            weather_icon: (kind == Kind::Service).then(|| crate::icons::icon_pixels(&frame.image)),
+            condition_icon: (kind == Kind::Service).then(|| crate::icons::condition_pixels(&frame.image)),
+            cards,
         })
     }
 

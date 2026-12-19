@@ -100,6 +100,7 @@ pub fn kind_label(tr: Tr, kind: Kind) -> String {
         Kind::Vehicle => "import-kind-vehicle",
         Kind::Service => "import-kind-service",
         Kind::Loading => "import-kind-loading",
+        Kind::Stages => "import-kind-stages",
         Kind::Standings | Kind::Splits | Kind::ResultsOther => "import-kind-results",
         Kind::Other => "import-kind-other",
     };

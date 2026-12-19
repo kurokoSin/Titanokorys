@@ -22,3 +22,4 @@ pub mod import_state;
 pub mod import_watch;
 pub mod job_gate;
 pub mod pacenotes;
+pub mod icons;

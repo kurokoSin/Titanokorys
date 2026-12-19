@@ -3,6 +3,7 @@
 
 pub mod results;
 pub mod service;
+pub mod stages;
 pub mod vehicle;
 
 use std::cmp::Ordering;
@@ -28,6 +29,8 @@ pub enum Kind {
     Vehicle,
     Service,
     Loading,
+    /// Clubs / QUICK PLAY の STAGES 画面(ステージのカードが並ぶ。天気・路面のコンディション・Time of Day)。
+    Stages,
     Standings,
     Splits,
     ResultsOther,
@@ -40,6 +43,7 @@ impl Kind {
             Kind::Vehicle => "vehicle",
             Kind::Service => "service",
             Kind::Loading => "loading",
+            Kind::Stages => "stages",
             Kind::Standings => "standings",
             Kind::Splits => "splits",
             Kind::ResultsOther => "results_other",
@@ -159,6 +163,10 @@ pub fn classify_boxes(boxes: &[OcrBox]) -> Kind {
     }
     if t.contains("SERVICE AREA") {
         return Kind::Service;
+    }
+    // Clubs / QUICK PLAY のイベントのステージ一覧。Time Trial の「STAGE SELECT」(天気も時間帯も無い)は入れない
+    if t == "STAGES" {
+        return Kind::Stages;
     }
     // TIME TRIAL などは「... RESULTS」、Club モードは「LEADERBOARD」(世界中のプレイヤーと並ぶ順位表)
     if t.contains("RESULT") || t.contains("LEADERBOARD") {

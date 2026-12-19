@@ -235,3 +235,34 @@ fn a_second_connection_can_write_while_the_first_holds_a_read() {
     let after: i64 = reader.query_row("SELECT COUNT(*) FROM meta WHERE key = 'probe'", [], |r| r.get(0)).unwrap();
     assert_eq!(after, 1);
 }
+
+/// 0.1.0 の DB(v7。runs に surface_condition / time_of_day が無い)を開くと、版は 7 のまま列が足され、
+/// 走行は残り、v_runs から読める。0.1.0 が定義を流し直した DB(ハッシュが違う)も同じ。
+#[test]
+fn v7_db_of_0_1_0_gets_the_new_columns_without_a_version_bump() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("v010.db");
+    make_v6(&path);
+    drop(db::connect(&path).unwrap());
+    // 0.1.0 で作った形にする: 新しい列を落とし、定義のハッシュを 0.1.0 のもの(ここでは別の値)にする
+    let con = Connection::open(&path).unwrap();
+    con.execute_batch(
+        "DROP VIEW v_runs;
+         ALTER TABLE runs DROP COLUMN surface_condition;
+         ALTER TABLE runs DROP COLUMN time_of_day;
+         UPDATE meta SET value = 'schema of 0.1.0' WHERE key = 'schema';",
+    )
+    .unwrap();
+    drop(con);
+
+    let con = db::connect(&path).unwrap();
+    let ver: i64 = con.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
+    assert_eq!(ver, 7);
+    con.execute("UPDATE runs SET surface_condition = 'Wet', time_of_day = 'Night' WHERE id = 1", []).unwrap();
+    let (memo, cond, tod): (String, String, String) = con
+        .query_row("SELECT memo, surface_condition, time_of_day FROM v_runs WHERE id = 1", [], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+        })
+        .unwrap();
+    assert_eq!((memo.as_str(), cond.as_str(), tod.as_str()), ("メモ", "Wet", "Night"));
+}

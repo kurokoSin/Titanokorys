@@ -28,6 +28,9 @@ pub fn fixture_shots() -> Vec<Shot> {
                 spec_boxes: data.spec_boxes.unwrap_or_default(),
                 name_boxes: data.name_boxes.unwrap_or_default(),
                 source: data.source,
+                weather_icon: data.weather_icon.unwrap_or_default(),
+                condition_icon: data.condition_icon.unwrap_or_default(),
+                cards: data.cards.unwrap_or_default(),
             }
         })
         .collect()

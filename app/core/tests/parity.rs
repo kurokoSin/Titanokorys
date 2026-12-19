@@ -76,11 +76,33 @@ fn no_ocr<'a>() -> Readers<'a> {
     Readers::new(|| bail!("実データの答え合わせで OCR を呼んではいけない(キャッシュが全部あるはず)"))
 }
 
+/// Python 版に無い、サービスエリアの天気アイコンや STAGES 画面のカードから入る天気(Clubs・クイックプレイの走行。帯に天気が無い)。
+/// 走行の日時と天気。作者の画像を目で見て確かめた値(2026-12-19)。
+const ICON_WEATHER: &[(&str, &str)] = &[
+    ("2026-12-10 21:58:05", "Cloudy"),
+    ("2026-12-10 22:15:03", "Clear"),
+    ("2026-12-12 20:01:21", "Clear"),
+    ("2026-12-12 20:57:08", "Clear"),
+    ("2026-12-12 21:52:00", "Clear"),
+    ("2026-12-12 22:02:19", "Heavy Rain"),
+    ("2026-12-12 22:08:48", "Light Rain"), // QUICK PLAY / STAGES 画面のカード(21:14)
+    ("2026-12-15 01:36:49", "Cloudy"),
+    ("2026-12-15 01:46:20", "Cloudy"),
+];
+
+/// Python 版の値。天気アイコンの分だけ、Rust 版で入る値に置き換える。
+fn want_with_icon_weather(taken_at: &str, key: &str, python: String) -> String {
+    match ICON_WEATHER.iter().find(|(t, _)| *t == taken_at) {
+        Some((_, w)) if key == "weather" && python.is_empty() => w.to_string(),
+        _ => python,
+    }
+}
+
 fn assert_run_matches(actual: &Run, expected: &Value) {
     let obj = expected.as_object().expect("run は object");
     let label = py_text(obj.get("taken_at"));
     for key in run_keys() {
-        let want = py_text(obj.get(&key));
+        let want = want_with_icon_weather(&label, &key, py_text(obj.get(&key)));
         let got = actual.field(&key).unwrap_or_default();
         assert_eq!(got, want, "走行 {label} の {key}");
     }
@@ -195,8 +217,13 @@ fn ingest_database_matches_python_database_on_real_caches() {
     let mut mismatches = Vec::new();
     for (key, want_row) in &want {
         let got_row = &got[key];
+        let taken_at = key.split('|').next().unwrap_or("");
         for (i, col) in VIEW_COLS.iter().enumerate() {
-            if got_row[i] != want_row[i] {
+            let want_value = match &want_row[i] {
+                None if *col == "weather" => Some(want_with_icon_weather(taken_at, col, String::new())).filter(|w| !w.is_empty()),
+                v => v.clone(),
+            };
+            if got_row[i] != want_value {
                 mismatches.push(format!("{key} の {col}: Rust={:?} Python={:?}", got_row[i], want_row[i]));
             }
         }

@@ -52,6 +52,12 @@ table.splits .star { color: var(--accent-ink); font-weight: 700; }
     <dl class="kv">
       <dt>{{ t("run-dt-country") }}</dt><dd>{{ run.country or "—" }}</dd>
       <dt>{{ t("run-dt-weather") }}</dt><dd>{{ run.weather or "—" }}</dd>
+      {%- if run.surface_condition %}
+      <dt>{{ t("run-dt-condition") }}</dt><dd>{{ run.surface_condition }}</dd>
+      {%- endif %}
+      {%- if run.time_of_day %}
+      <dt>{{ t("run-dt-time-of-day") }}</dt><dd>{{ run.time_of_day }}</dd>
+      {%- endif %}
       <dt>{{ t("run-dt-surface") }}</dt><dd>{{ run.surface or "—" }}</dd>
       <dt>{{ t("run-dt-distance") }}</dt><dd>{{ run.distance_km ~ " km" if run.distance_km else "—" }}</dd>
       <dt>{{ t("run-dt-elevation") }}</dt><dd>{{ run.elevation_m ~ " m" if run.elevation_m else "—" }}</dd>

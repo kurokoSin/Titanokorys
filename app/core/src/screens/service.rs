@@ -20,6 +20,12 @@ pub struct Service {
     pub elevation_m: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rally: Option<String>,
+    /// 地図の右上の天気アイコンから決めた天気(icons::weather)。Python 版には無い。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub weather: Option<String>,
+    /// 路面の円グラフの中のアイコンから決めた路面のコンディション(icons::condition)。Python 版には無い。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub condition: Option<String>,
 }
 
 static PCT_START_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\d{1,3}\s*%").unwrap());
@@ -63,6 +69,8 @@ pub fn parse_service(shot: &Shot) -> Service {
             out.elevation_m = Some(c[1].to_string());
         }
     }
+    out.weather = crate::icons::weather(&shot.weather_icon).map(str::to_string);
+    out.condition = crate::icons::condition(&shot.condition_icon).map(str::to_string);
     out
 }
 

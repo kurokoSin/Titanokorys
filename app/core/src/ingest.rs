@@ -20,7 +20,8 @@ use crate::ocr::{NotWrcAspect, OcrEngine, Reader};
 use crate::runs::{build_runs, collect_vehicles, Run};
 use crate::screens::results::parse_results;
 use crate::screens::service::parse_service;
-use crate::screens::{classify, Kind};
+use crate::screens::{classify, classify_boxes, Kind};
+use crate::icons;
 use crate::shot::{self, CacheData, CacheEntry, Shot};
 use crate::store::{run_key, save_runs, update_car_specs};
 
@@ -323,7 +324,13 @@ fn cached_or_read(
 ) -> Result<Option<CacheData>> {
     let cache = data_dir.join(CACHE_DIR).join(format!("{sha}.json"));
     match shot::load_cache(&cache) {
-        Some(CacheEntry::Data(data)) => return Ok(Some(data)),
+        Some(CacheEntry::Data(mut data)) => {
+            // 0.1.0 のキャッシュにはアイコンの画素が無い。画像から足して覚える(OCR はしない)
+            if add_icons(&mut data, path) {
+                shot::save_cache(&cache, &data)?;
+            }
+            return Ok(Some(data));
+        }
         Some(CacheEntry::Unsupported) => {
             report.unsupported_aspect += 1;
             return Ok(None);
@@ -350,6 +357,26 @@ fn cached_or_read(
     }
 }
 
+/// キャッシュに無いアイコンの画素を画像から足す。足したら true。
+/// アイコンは補助の情報なので、画像を開けなければ空で覚えて(次から開かない)、注意は出さない。
+fn add_icons(data: &mut CacheData, path: &Path) -> bool {
+    match classify_boxes(&data.boxes) {
+        Kind::Service if data.weather_icon.is_none() || data.condition_icon.is_none() => {
+            let read = icons::with_frame(path, |f| (icons::icon_pixels(f), icons::condition_pixels(f)));
+            let (weather, condition) = read.ok().flatten().unwrap_or_default();
+            data.weather_icon = Some(weather);
+            data.condition_icon = Some(condition);
+            true
+        }
+        Kind::Stages if data.cards.is_none() => {
+            let boxes = &data.boxes;
+            data.cards = Some(icons::with_frame(path, |f| icons::find_cards(f, boxes)).ok().flatten().unwrap_or_default());
+            true
+        }
+        _ => false,
+    }
+}
+
 /// キャッシュの中身から Shot を作る。撮影時刻の注意も集める。
 fn to_shot(path: &Path, data: CacheData, report: &mut Report) -> Shot {
     let name = file_name(path);
@@ -365,6 +392,9 @@ fn to_shot(path: &Path, data: CacheData, report: &mut Report) -> Shot {
         spec_boxes: data.spec_boxes.unwrap_or_default(),
         name_boxes: data.name_boxes.unwrap_or_default(),
         source: data.source,
+        weather_icon: data.weather_icon.unwrap_or_default(),
+        condition_icon: data.condition_icon.unwrap_or_default(),
+        cards: data.cards.unwrap_or_default(),
     }
 }
 

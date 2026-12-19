@@ -31,6 +31,9 @@ pub struct RunView {
     pub stage: String,
     pub stage_ja: Option<String>,
     pub weather: Option<String>,
+    /// 路面のコンディション(Dry / Wet / Snow)と Time of Day。分からなければ None(画面に行を出さない)
+    pub surface_condition: Option<String>,
+    pub time_of_day: Option<String>,
     pub surface: Option<String>,
     /// コースの距離(km。無いか 0 なら None)
     pub distance_km: Option<String>,
@@ -107,7 +110,7 @@ pub struct RunPage {
     pub saved: String,
 }
 
-const RUN_COLS: &str = "id, taken_at, mode, rally, country, stage, stage_ja, weather, surface, distance_km, elevation_m, \
+const RUN_COLS: &str = "id, taken_at, mode, rally, country, stage, stage_ja, weather, surface_condition, time_of_day, surface, distance_km, elevation_m, \
     car, car_class, year, drivetrain, power_bhp, weight_kg, pos, time, time_sec, retired, penalty, diff, mark, \
     theoretical_best, \"check\", origin, memo, stale, tcs, abs, stage_id, car_id, country_en";
 
@@ -132,6 +135,8 @@ fn run_view(tr: Tr, con: &Connection, run_id: i64) -> Result<Option<RunView>> {
                 stage: r.get("stage")?,
                 stage_ja: r.get("stage_ja")?,
                 weather: r.get("weather")?,
+                surface_condition: r.get("surface_condition")?,
+                time_of_day: r.get("time_of_day")?,
                 surface: r.get("surface")?,
                 distance_km: length_text(distance),
                 elevation_m: length_text(elevation),

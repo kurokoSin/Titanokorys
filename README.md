@@ -10,7 +10,7 @@ Titanokorys records your times from **EA SPORTS WRC** on PS5. Take screenshots o
 - **Runs**: a list of all runs, newest first. You can filter by rally, stage, car class, car, mode, weather, or a free-text search. Each run has a detail page with the splits, the difference from your best split, the screenshot, and a note you can write.
 - **Stages (charts)**: for each stage, your best time, the trend of times and average speed, the split analysis on a single course view, stability, and results by condition (weather, mode, traction control, ABS).
 - **Practice analysis**: across all stages, where you lose the most time (by kind of section, such as junctions or tight corners), which stages are worth practising, and how much your times vary by time of day.
-- **Cars**: the cars of the game by class, with the specs that were read from the car selection screen. It also shows how often you have driven each car.
+- **Cars**: the cars of the game by class, with their specs. It also shows how often you have driven each car.
 
 The app works with the English display of the PS5 version. The language of the app itself can be switched between English and Japanese with `JA・EN` at the end of the menu. The first time you start the app, it uses Japanese if your OS language is Japanese, and English otherwise.
 
@@ -28,8 +28,8 @@ The app works with the English display of the PS5 version. The language of the a
 - Set a short press of the Create button to take a screenshot. In the Settings menu this is the Create button shortcut under the capture settings (in Japanese: 設定 → キャプチャーとブロードキャスト → クリエイトボタンのショートカット). Menu names differ by language, so look for the Create button setting.
 - Take these screens while you play:
   - The **results** screen. Take both **STANDINGS** and **SPLITS**. (Either one is enough to record a run. Taking both gives the most complete record.)
-  - The **vehicle select** screen, so that the car's specs are read.
-  - The **service area** screen, so that the stage's distance, surface, and elevation change are read.
+  - The **service area** screen (optional), so that the weather and the surface condition are read. The results screens of Clubs and Quick Play do not show the weather, so the app records it from the icons on the service area screen before the stage.
+  - The **STAGES** screen of Clubs and Quick Play (optional), so that the weather, surface condition, and time of day of each stage are read.
 - On a stage with many sections, SPLITS is split into pages (for example 1–4, 5–8, and so on). **Take every page.** The app joins the pages of one run by stage and car, when they were taken close together.
 
 ### 2. Copy the screenshots to a USB drive
@@ -53,7 +53,7 @@ The split strip and the weak-spot analysis use **pacenotes** (the corner notes o
 
 ## Data files included in the repository
 
-- `data/stages.csv`: the courses, with the rally, country, distance, surface, and the Japanese reading of each name. Course names and distances come from the headings of the pacenote pages (koenvh.nl); rallies and surfaces were copied by hand from the location and route list on the official EA website, and some names were corrected by hand. The Japanese readings are **estimates**, and the app shows them only in the Japanese display.
+- `data/stages.csv`: the courses, with the rally, country, distance, surface, elevation change, and the Japanese reading of each name. Course names and distances come from the headings of the pacenote pages (koenvh.nl); rallies were copied by hand from the location and route list on the official EA website, and some names were corrected by hand. Surfaces and elevation changes were read from the stage select screen of the game. The Japanese readings are **estimates**, and the app shows them only in the Japanese display.
 - `data/cars.csv`: the cars and their classes, based on the official EA list of cars (March 2025).
 - `data/car_specs.csv`: the car specs (year, power, weight, and so on), read from the vehicle select screen of the game.
 

@@ -41,8 +41,10 @@ Hyundai i20 N Rally2,Hyundai,2020,5-Speed Sequential | Turbocharged,290,1600,4,1
 Lancia 037 Evo 2,Lancia,1984,5-Speed H-Pattern | Supercharged,330,2111,4,960
 Lancia Delta HF Integrale,Lancia,1992,6-Speed H-Pattern | Turbocharged,330,1995,4,1150
 Lancia Delta S4,Lancia,1986,5-Speed H-Pattern | Turbocharged/Supercharged,460,1759,4,1000
+Lancia Fulvia HF,Lancia,1972,4-Speed H-Pattern | Naturally Aspirated,105,1298,4,800
 Lancia Stratos,Lancia,1974,5-Speed H-Pattern | Naturally Aspirated,265,2418,6,900
 MG Metro 6R4,MG,1986,5-Speed H-Pattern | Naturally Aspirated,410,2991,6,1040
+MINI Cooper S,MINI,1964,4-Speed H-Pattern | Naturally Aspirated,84,1071,4,651
 MINI Countryman Rally Edition,MINI,2011,6-Speed Sequential | Turbocharged,310,1598,4,1200
 MINI John Cooper Works WRC,MINI,2012,6-Speed Sequential | Turbocharged,315,1598,4,1200
 McRae R4,DJM Motorsport,2007,6-Speed Sequential | Naturally Aspirated,340,2499,4,1000
@@ -84,6 +86,7 @@ Toyota GR Yaris Rally1 HYBRID '23,Toyota,2023,5-Speed Sequential | Turbo-Hybrid,
 Toyota GR Yaris Rally1 HYBRID '24,Toyota,2024,5-Speed Sequential | Turbo-Hybrid,514,1600,4,1260
 Toyota GR Yaris Rally2,Toyota,2024,5-Speed Sequential | Turbocharged,300,1600,3,1230
 Vauxhall Astra Rally Car,Vauxhall,1998,6-Speed Sequential | Naturally Aspirated,270,1994,4,1000
+Vauxhall Nova Sport,Vauxhall,1987,5-Speed H-Pattern | Naturally Aspirated,93,1300,4,800
 Volkswagen Golf GTI,Volkswagen,1986,5-Speed H-Pattern | Naturally Aspirated,195,1781,4,960
 Volkswagen Golf IV Kit Car,Volkswagen,1999,6-Speed Sequential | Naturally Aspirated,270,1995,4,980
 Volkswagen Polo 2017,Volkswagen,2017,6-Speed Sequential | Turbocharged,395,1600,4,1220

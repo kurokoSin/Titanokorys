@@ -171,3 +171,28 @@ fn repo_master_files_load() {
     assert_eq!(stages, 264);
     assert_eq!(with_specs, expected);
 }
+
+/// stages.csv の elevation_m 列(0.2.0 から)。あれば入れ、空欄や列の無い CSV(0.1.0 の形)では今の値を残す。
+#[test]
+fn elevation_column_fills_and_old_csv_keeps_values() {
+    let dir = tempfile::tempdir().unwrap();
+    let con = db::connect(&dir.path().join("m.db")).unwrap();
+    let mut f = files(dir.path());
+    // 0.1.0 の形(列なし)。スクショから読んだ標高差は残る
+    master::sync(&con, &f).unwrap();
+    con.execute("UPDATE stages SET elevation_m = 111 WHERE key IN ('bergsoytjonn', 'vellavere')", []).unwrap();
+    master::sync(&con, &f).unwrap();
+    let elev = |key: &str| -> Option<f64> {
+        con.query_row("SELECT elevation_m FROM stages WHERE key = ?1", [key], |r| r.get(0)).unwrap()
+    };
+    assert_eq!((elev("bergsoytjonn"), elev("vellavere")), (Some(111.0), Some(111.0)));
+    // 列あり。値のあるコースは CSV の値、空欄のコースは今の値のまま
+    f.stages = write(dir.path(), "stages.csv",
+        "\u{feff}stage,stage_ja,ja_source,rally,country,country_en,length_km,surface,elevation_m,dlc,roadbook\n\
+         Bergsøytjønn,ベルグソイチョン,推定,Rally Scandia,ノルウェー,Norway,10.5,100% Snow,688,,x.html\n\
+         Vellavere,ヴェッラヴェレ,推定,Rally Estonia,エストニア,Estonia,8.68,Gravel,,,y.html\n");
+    master::sync(&con, &f).unwrap();
+    assert_eq!((elev("bergsoytjonn"), elev("vellavere")), (Some(688.0), Some(111.0)));
+    let dlc: Option<String> = con.query_row("SELECT dlc FROM stages WHERE key = 'bergsoytjonn'", [], |r| r.get(0)).unwrap();
+    assert_eq!(dlc, None, "列が増えても、ほかの列は名前で読む");
+}

@@ -125,15 +125,17 @@ pub fn save_runs(con: &Connection, runs: &[Run]) -> Result<SaveReport> {
             > 0;
         tx.execute(
             "INSERT INTO runs (run_key, taken_at, mode, stage_id, car_id, driver, weather, pos, time_ms,
-               penalty_ms, diff_ms, mark, theoretical_best_ms, check_status, retired, source)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)
+               penalty_ms, diff_ms, mark, theoretical_best_ms, check_status, retired, source,
+               surface_condition, time_of_day)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)
              ON CONFLICT(run_key) DO UPDATE SET
                taken_at = excluded.taken_at, mode = excluded.mode, stage_id = excluded.stage_id,
                car_id = excluded.car_id, driver = excluded.driver, weather = excluded.weather,
                pos = excluded.pos, time_ms = excluded.time_ms, penalty_ms = excluded.penalty_ms,
                diff_ms = excluded.diff_ms, mark = excluded.mark,
                theoretical_best_ms = excluded.theoretical_best_ms, check_status = excluded.check_status,
-               retired = excluded.retired, source = excluded.source, stale = 0",
+               retired = excluded.retired, source = excluded.source,
+               surface_condition = excluded.surface_condition, time_of_day = excluded.time_of_day, stale = 0",
             params![
                 key,
                 run.taken_at,
@@ -151,6 +153,8 @@ pub fn save_runs(con: &Connection, runs: &[Run]) -> Result<SaveReport> {
                 nonempty(&run.check),
                 is_retired(run) as i64,
                 source_str(run.source),
+                nonempty(&run.surface_condition),
+                nonempty(&run.time_of_day),
             ],
         )?;
         let run_id: i64 = tx.query_row("SELECT id FROM runs WHERE run_key = ?1", [&key], |r| r.get(0))?;

@@ -1,5 +1,6 @@
 //! マスタ(コース・車・車の諸元)の CSV を DB に同期する(Python 版 db.sync_master と同じ動き)。
-//! スクショから分かった値(標高差・詳しい路面)は消さない。コース一覧から消えたコースは、
+//! スクショから分かった値(標高差・詳しい路面)は消さない。標高差は stages.csv の elevation_m 列(0.2.0 から。
+//! ゲームのステージ選択画面の値)があればそれを入れ、空欄や列の無い CSV(0.1.0 の形)では今の値を残す。コース一覧から消えたコースは、
 //! 走行が無ければ消し、あれば in_master = 0 で残す。車も同じ。
 //! 同梱の car_specs.csv は、DB で NULL の列だけを埋める(ユーザー自身の車両選択画面のスクショから
 //! 後で読んだ値を優先する)。
@@ -83,13 +84,14 @@ pub fn sync(con: &Connection, files: &MasterFiles) -> Result<()> {
         let Some(name) = get(r, "stage") else { continue };
         let rid = rally_id(&tx, get(r, "rally"), get(r, "country"), get(r, "country_en"))?;
         tx.execute(
-            "INSERT INTO stages (key, name, name_ja, name_ja_source, rally_id, length_km, surface, dlc, in_master)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 1)
+            "INSERT INTO stages (key, name, name_ja, name_ja_source, rally_id, length_km, surface, dlc, elevation_m, in_master)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 1)
              ON CONFLICT(key) DO UPDATE SET name = excluded.name, name_ja = excluded.name_ja,
                name_ja_source = excluded.name_ja_source, rally_id = excluded.rally_id,
-               length_km = excluded.length_km, surface = excluded.surface, dlc = excluded.dlc, in_master = 1",
+               length_km = excluded.length_km, surface = excluded.surface, dlc = excluded.dlc,
+               elevation_m = COALESCE(excluded.elevation_m, stages.elevation_m), in_master = 1",
             params![norm_key(name), name, get(r, "stage_ja"), get(r, "ja_source"), rid,
-                    num::<f64>(r, "length_km"), get(r, "surface"), get(r, "dlc")],
+                    num::<f64>(r, "length_km"), get(r, "surface"), get(r, "dlc"), num::<f64>(r, "elevation_m")],
         )?;
     }
     if !stages.is_empty() {

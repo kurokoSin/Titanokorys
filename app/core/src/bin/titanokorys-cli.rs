@@ -3,6 +3,10 @@
 //! titanokorys-cli ingest --data <アプリのデータ> --models <OCR のモデル> --ort <ONNX Runtime> \
 //!     [--from <取り込み元>] [--master <マスタの data フォルダ>]
 //!
+//! titanokorys-cli icons [--data <アプリのデータ>] <画像>…
+//!     天気・路面のコンディションのアイコンの画素(16 進)と、今の見本での判定を 1 行ずつ出す。
+//!     見本(src/weather_templates.in / src/condition_templates.in)を作るときに使う。
+//!
 //! キャッシュ(ocr_cache)が全部あれば OCR は動かない(モデルと ONNX Runtime は使われない)。
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -16,7 +20,50 @@ use titanokorys_core::ingest::{ingest, Paths, Progress, Readers, Report};
 use titanokorys_core::screens::Kind;
 
 const USAGE: &str = "使い方: titanokorys-cli ingest --data <アプリのデータ> --models <OCR のモデル> \
---ort <ONNX Runtime> [--from <取り込み元>] [--master <マスタの data フォルダ>]";
+--ort <ONNX Runtime> [--from <取り込み元>] [--master <マスタの data フォルダ>]\n\
+       titanokorys-cli icons [--data <アプリのデータ>] <画像>…";
+
+/// アイコンの画素と判定を出す(タブ区切り: 種類・判定・16 進・ファイル)。サービスエリアの天気と路面、
+/// STAGES 画面のカードの天気と路面(カードは天気の丸の中心 x も)。見本(src/*_templates.in)を作るときに使う。
+fn run_icons(files: &[String]) -> Result<()> {
+    use titanokorys_core::icons;
+    if files.is_empty() {
+        bail!("{USAGE}");
+    }
+    // --data <アプリのデータ> があれば、その ocr_cache の OCR の結果を使う(STAGES 画面の路面の位置は文字から決める)
+    let (data, files) = match files {
+        [flag, dir, rest @ ..] if flag == "--data" => (Some(std::path::PathBuf::from(dir)), rest),
+        _ => (None, files),
+    };
+    for f in files {
+        let boxes = data
+            .as_ref()
+            .and_then(|d| {
+                let sha = titanokorys_core::shot::sha1_file(std::path::Path::new(f)).ok()?;
+                titanokorys_core::shot::load_cache(&d.join("ocr_cache").join(format!("{sha}.json")))
+            })
+            .and_then(titanokorys_core::shot::CacheEntry::into_data)
+            .map(|c| c.boxes)
+            .unwrap_or_default();
+        let line = |what: &str, got: Option<&str>, px: &[[u8; 3]]| {
+            println!("{what}\t{}\t{}\t{f}", got.unwrap_or("-"), icons::to_hex(px));
+        };
+        let read = icons::with_frame(std::path::Path::new(f), |frame| {
+            (icons::icon_pixels(frame), icons::condition_pixels(frame), icons::find_cards(frame, &boxes))
+        })?;
+        let Some((weather, condition, cards)) = read else {
+            eprintln!("16:9 でない画像: {f}");
+            continue;
+        };
+        line("service-weather", icons::weather(&weather), &weather);
+        line("service-condition", icons::condition(&condition), &condition);
+        for c in &cards {
+            line(&format!("card-weather@{:.4}", c.x), icons::weather(&c.weather), &c.weather);
+            line(&format!("card-condition@{:.4}", c.x), icons::condition(&c.condition), &c.condition);
+        }
+    }
+    Ok(())
+}
 
 struct IngestArgs {
     data: PathBuf,
@@ -61,6 +108,7 @@ fn kind_label(kind: Kind) -> &'static str {
         Kind::Vehicle => "車両選択",
         Kind::Service => "サービスエリア",
         Kind::Loading => "ローディング",
+        Kind::Stages => "ステージ一覧",
         Kind::Standings => "結果(STANDINGS)",
         Kind::Splits => "結果(SPLITS)",
         Kind::ResultsOther => "結果",
@@ -124,6 +172,7 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let result = match args.first().map(String::as_str) {
         Some("ingest") => run_ingest(&args[1..]),
+        Some("icons") => run_icons(&args[1..]),
         Some("--help" | "-h") => {
             println!("{USAGE}");
             Ok(())

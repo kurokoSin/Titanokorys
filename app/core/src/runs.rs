@@ -11,6 +11,7 @@ use crate::i18n::Tr;
 use crate::notice::Notice;
 use crate::screens::results::{parse_results, ResultRow};
 use crate::screens::service::{parse_loading, parse_service, py_title, Service};
+use crate::screens::stages::{parse_stages, StageCard};
 use crate::screens::vehicle::{parse_vehicle, Vehicle};
 use crate::screens::{classify, is_dnf, sec_to_time, time_to_sec, Kind};
 use crate::shot::{Shot, Source};
@@ -31,6 +32,10 @@ pub struct Run {
     pub mode: String,
     pub stage: String,
     pub weather: String,
+    /// 路面のコンディション(Dry / Wet / Snow)。サービスエリアか STAGES 画面のアイコンから。Python 版には無い。
+    pub surface_condition: String,
+    /// Time of Day(Dawn … Night)。Clubs / QUICK PLAY の STAGES 画面のカードから。Python 版には無い。
+    pub time_of_day: String,
     pub car: String,
     pub driver: String,
     pub time: String,
@@ -67,6 +72,8 @@ impl Run {
             "mode" => &self.mode,
             "stage" => &self.stage,
             "weather" => &self.weather,
+            "surface_condition" => &self.surface_condition,
+            "time_of_day" => &self.time_of_day,
             "car" => &self.car,
             "driver" => &self.driver,
             "time" => &self.time,
@@ -146,6 +153,52 @@ impl VehicleSpec {
 struct Work {
     run: Run,
     last: NaiveDateTime,
+}
+
+/// STAGES 画面のカードを、この時間内に撮った同じステージの走行に使う。
+pub const CARD_ATTACH_HOURS: i64 = 12;
+/// 同じイベントの STAGES 画面を送りながら撮った枚(一番新しい枚からこの時間内)をまとめて見る。
+const CARD_BROWSE_MINUTES: i64 = 15;
+
+/// 走行より前に撮った STAGES 画面の、同じステージのカードから、空の天気・路面のコンディション・Time of Day を埋める。
+/// 使うのは、そのステージのカードがある一番新しい STAGES 画面と、その前 15 分以内に撮った枚(同じイベントを
+/// 送りながら撮ったもの)。同じステージのカードが何枚かあって値が食い違う項目(同じコースを何度も走る
+/// QUICK PLAY のイベントなど)は、どれか決められないので埋めない。
+fn fill_from_cards(run: &mut Run, cards: &[(NaiveDateTime, StageCard)]) {
+    let Ok(at) = NaiveDateTime::parse_from_str(&run.taken_at, "%Y-%m-%d %H:%M:%S") else { return };
+    let key = norm_key(&run.stage);
+    if key.is_empty() {
+        return;
+    }
+    let same: Vec<&(NaiveDateTime, StageCard)> = cards
+        .iter()
+        .filter(|(t, c)| *t <= at && at - *t <= TimeDelta::hours(CARD_ATTACH_HOURS) && norm_key(&c.stage) == key)
+        .collect();
+    let Some(latest) = same.iter().map(|(t, _)| *t).max() else { return };
+    // 同じカード(番号)を何枚にも撮っていれば、新しいほうを 1 枚だけ
+    let mut by_no: BTreeMap<Option<u32>, &StageCard> = BTreeMap::new();
+    let mut unnumbered: Vec<&StageCard> = Vec::new();
+    for (_, c) in same.iter().filter(|(t, _)| latest - *t <= TimeDelta::minutes(CARD_BROWSE_MINUTES)) {
+        match c.no {
+            Some(_) => {
+                by_no.insert(c.no, c);
+            }
+            None => unnumbered.push(c),
+        }
+    }
+    let group: Vec<&StageCard> = by_no.into_values().chain(unnumbered).collect();
+    let agreed = |get: fn(&StageCard) -> Option<&String>| -> String {
+        let mut values: Vec<&String> = group.iter().filter_map(|c| get(c)).collect();
+        values.sort();
+        values.dedup();
+        match values.as_slice() {
+            [one] => one.to_string(),
+            _ => String::new(),
+        }
+    };
+    fill(&mut run.weather, &agreed(|c| c.weather.as_ref()));
+    fill(&mut run.surface_condition, &agreed(|c| c.condition.as_ref()));
+    fill(&mut run.time_of_day, &agreed(|c| c.time_of_day.as_ref()));
 }
 
 /// 空の項目だけ埋める(Python 版 fill。先に読めた値を優先する)。
@@ -242,10 +295,12 @@ pub fn build_runs(shots: &[Shot], car_table: &[CarEntry]) -> (Vec<Run>, Vec<Noti
     let mut warnings = Vec::new();
     let mut vehicle = Vehicle::default();
     let mut service = Service::default();
+    let mut cards: Vec<(NaiveDateTime, StageCard)> = Vec::new();
     for shot in sorted_shots(shots, false) {
         match classify(shot) {
             Kind::Vehicle => vehicle = parse_vehicle(shot),
             Kind::Service => service = parse_service(shot),
+            Kind::Stages => cards.extend(parse_stages(shot).into_iter().map(|c| (shot.taken_at, c))),
             Kind::Loading => {
                 // Python 版の service = {**service, **parse_loading(shot)}: ローディングの rally を足す
                 if let Some(rally) = parse_loading(shot) {
@@ -262,6 +317,7 @@ pub fn build_runs(shots: &[Shot], car_table: &[CarEntry]) -> (Vec<Run>, Vec<Noti
     let mut runs = Vec::with_capacity(works.len());
     for work in works {
         let mut run = work.run;
+        fill_from_cards(&mut run, &cards);
         // STANDINGS を撮っていない: スプリットの合計をタイムにする
         let from_splits = run.time.is_empty();
         if from_splits {
@@ -363,6 +419,9 @@ fn add_result(
         fill(&mut run.distance_km, opt(&service.distance_km));
         fill(&mut run.elevation_m, opt(&service.elevation_m));
         fill(&mut run.rally, opt(&service.rally));
+        // 結果画面の帯に天気が無いとき(Clubs・クイックプレイ)だけ、サービスエリアのアイコンの天気で埋める
+        fill(&mut run.weather, opt(&service.weather));
+        fill(&mut run.surface_condition, opt(&service.condition));
     }
     let car_key = norm_key(car);
     if vehicle.car_names.iter().any(|n| car_key.contains(&norm_key(n))) {

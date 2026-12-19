@@ -39,7 +39,9 @@ const RUNS_DDL: &str = "CREATE TABLE IF NOT EXISTS runs (
     origin              TEXT NOT NULL DEFAULT 'screenshot',
     memo                TEXT NOT NULL DEFAULT '',
     stale               INTEGER NOT NULL DEFAULT 0,
-    source              TEXT NOT NULL DEFAULT 'ps5'
+    source              TEXT NOT NULL DEFAULT 'ps5',
+    surface_condition   TEXT,
+    time_of_day         TEXT
 );
 ";
 
@@ -148,7 +150,7 @@ CREATE VIEW IF NOT EXISTS v_runs AS
 SELECT
     r.id, r.run_key, r.taken_at, r.mode,
     ra.name AS rally, ra.country, ra.country_en,
-    s.name AS stage, s.name_ja AS stage_ja, r.weather,
+    s.name AS stage, s.name_ja AS stage_ja, r.weather, r.surface_condition, r.time_of_day,
     COALESCE(s.surface_detail, s.surface) AS surface,
     s.length_km AS distance_km, s.elevation_m,
     c.manufacturer, c.name AS car,
@@ -251,12 +253,19 @@ fn update(con: &Connection) -> Result<()> {
 
 /// 版を順に上げる: v5 → v6(runs に source を足す。skipped_images は schema の CREATE TABLE IF NOT EXISTS で作られる)、
 /// v6 → v7(rallies に country_en を足す)。v5 より古い DB は扱わない。列が既にあれば足さない。
+/// v7 のまま足す列: runs.surface_condition / runs.time_of_day(0.2.0)。版を上げると 0.1.0 が DB を開けなくなるので、
+/// 定義が変わったとき(ハッシュが違うとき)に、無ければ足す。0.1.0 で開いても、知らない列が増えているだけで動く。
 fn migrate(con: &Connection) -> Result<()> {
     let ver = user_version(con)?;
     let has_runs: bool = con
         .query_row("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'runs'", [], |r| r.get::<_, i64>(0))?
         > 0;
-    if !has_runs || ver >= SCHEMA_VERSION {
+    if !has_runs {
+        return Ok(());
+    }
+    if ver >= SCHEMA_VERSION {
+        con.execute_batch("DROP VIEW IF EXISTS v_runs")?;
+        add_v7_columns(con)?;
         return Ok(());
     }
     if ver < 5 {
@@ -268,6 +277,16 @@ fn migrate(con: &Connection) -> Result<()> {
     }
     if !has_column(con, "rallies", "country_en")? {
         con.execute_batch("ALTER TABLE rallies ADD COLUMN country_en TEXT")?;
+    }
+    add_v7_columns(con)
+}
+
+/// 版を上げずに足した列(migrate の説明)。
+fn add_v7_columns(con: &Connection) -> Result<()> {
+    for col in ["surface_condition", "time_of_day"] {
+        if !has_column(con, "runs", col)? {
+            con.execute_batch(&format!("ALTER TABLE runs ADD COLUMN {col} TEXT"))?;
+        }
     }
     Ok(())
 }

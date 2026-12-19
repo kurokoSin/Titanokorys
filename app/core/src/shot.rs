@@ -9,6 +9,7 @@ use regex::Regex;
 use serde::{Deserialize, Serialize};
 use sha1::{Digest, Sha1};
 
+use crate::icons::CardIcons;
 use crate::notice::Notice;
 
 pub const CACHE_VERSION: u32 = 1;
@@ -65,11 +66,21 @@ pub struct CacheData {
     pub name_boxes: Option<Vec<OcrBox>>,
     #[serde(default, skip_serializing_if = "Source::is_ps5")]
     pub source: Source,
+    /// サービスエリア画面の天気アイコンを縮めた画素(icons::icon_pixels)。None = まだ読んでいない、
+    /// 空 = 位置が決まらない画像。0.1.0 のキャッシュには無い(取り込みのときに画像から足す)。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub weather_icon: Option<Vec<[u8; 3]>>,
+    /// サービスエリア画面の路面のコンディションの画素(icons::condition_pixels)。None・空は weather_icon と同じ。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub condition_icon: Option<Vec<[u8; 3]>>,
+    /// STAGES 画面のカードのアイコン(icons::find_cards)。None = まだ読んでいない。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cards: Option<Vec<CardIcons>>,
 }
 
 impl CacheData {
     pub fn new(boxes: Vec<OcrBox>, left_strip: Vec<[u8; 3]>, source: Source) -> Self {
-        CacheData { version: CACHE_VERSION, boxes, left_strip, spec_boxes: None, name_boxes: None, source }
+        CacheData { version: CACHE_VERSION, boxes, left_strip, spec_boxes: None, name_boxes: None, source, weather_icon: None, condition_icon: None, cards: None }
     }
 }
 
@@ -83,6 +94,12 @@ pub struct Shot {
     pub spec_boxes: Vec<OcrBox>,
     pub name_boxes: Vec<OcrBox>,
     pub source: Source,
+    /// サービスエリア画面の天気アイコンの画素(無ければ空)。
+    pub weather_icon: Vec<[u8; 3]>,
+    /// サービスエリア画面の路面のコンディションの画素(無ければ空)。
+    pub condition_icon: Vec<[u8; 3]>,
+    /// STAGES 画面のカードのアイコン(無ければ空)。
+    pub cards: Vec<CardIcons>,
 }
 
 /// キャッシュの中身。`Unsupported` は WRC の大きさでなかった画像の記録(`{"version":1,"unsupported":true}`)で、
