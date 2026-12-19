@@ -130,6 +130,7 @@ const fold = s => (s || "").toLowerCase().replace(/[øæœßłđı]/g, c => FOLD
 const foldWords = s => fold(s).split(/\s+/).filter(Boolean);
 </script>
 
+
 <style>
 
 .chart-wrap { position: relative; }
@@ -196,11 +197,13 @@ table.cmp td.weak { font-weight: 700; box-shadow: inset 3px 0 0 var(--accent); }
 <header class="top"><div class="in">
   <a class="brand" href="/">WRC タイム記録</a>
   <nav>
+    
     <a href="/" >走行一覧</a>
     <a href="/stages" >ステージ別(グラフ)</a>
     <a href="/insights" class="on">練習の分析</a>
     <a href="/cars" >車種</a>
   </nav>
+  
 </div></header>
 <main>
 
@@ -215,6 +218,7 @@ table.cmp td.weak { font-weight: 700; box-shadow: inset 3px 0 0 var(--accent); }
 <section class="block" id="weak">
 <h2>弱点の傾向</h2>
 <p class="lead">どんな性格の区間で、長さの割にタイムを失っているか。1 倍 = 長さ相応で、右に伸びるほど多く失っています。</p>
+
 
 
 <div class="filterbar" id="weak-switch" role="tablist">
@@ -234,25 +238,28 @@ table.cmp td.weak { font-weight: 700; box-shadow: inset 3px 0 0 var(--accent); }
   
   <div class="vnote">3 組(ステージ × 車)の区間から。区間の区切りは推定です。</div>
 </div>
-<div class="card pad chart"><div class="chart-wrap"><svg viewBox="0 0 720 280" role="img" aria-label="区間の種類ごとの、長さの割に失ったタイムの倍率"><line class="gridline" x1="291.0" x2="291.0" y1="24" y2="250"/><text class="tick" x="291.0" y="268.0" text-anchor="middle">0.6 倍</text><line class="gridline" x1="373.0" x2="373.0" y1="24" y2="250"/><text class="tick" x="373.0" y="268.0" text-anchor="middle">0.8 倍</text><line class="gridline" x1="455.0" x2="455.0" y1="24" y2="250"/><text class="tick" x="455.0" y="268.0" text-anchor="middle">1 倍</text><line class="gridline" x1="537.0" x2="537.0" y1="24" y2="250"/><text class="tick" x="537.0" y="268.0" text-anchor="middle">1.2 倍</text><line class="gridline" x1="619.0" x2="619.0" y1="24" y2="250"/><text class="tick" x="619.0" y="268.0" text-anchor="middle">1.4 倍</text><line class="axis" x1="455.0" x2="455.0" y1="16" y2="250" stroke-width="2"/><text class="tick" x="455.0" y="12" text-anchor="middle">長さ相応</text><text class="rowlabel" x="240" y="43.0" text-anchor="end" opacity="0.45">注意(!)が多い区間(数が少ない)</text><rect x="455.0" y="31.0" width="20.6" height="16" rx="3" style="fill: var(--text-secondary)" opacity="0.45"/><line x1="434.6" x2="554.3" y1="39.0" y2="39.0" style="stroke: var(--text-primary)" stroke-width="1.5" opacity="0.45"/><rect class="hit" x="10" y="24.0" width="650" height="30" data-tip="1.05 倍(80% の幅 0.95〜1.24)
+<div class="card pad chart"><div class="chart-wrap"><svg viewBox="0 0 720 310" role="img" aria-label="区間の種類ごとの、長さの割に失ったタイムの倍率"><line class="gridline" x1="291.0" x2="291.0" y1="24" y2="280"/><text class="tick" x="291.0" y="298.0" text-anchor="middle">0.6 倍</text><line class="gridline" x1="373.0" x2="373.0" y1="24" y2="280"/><text class="tick" x="373.0" y="298.0" text-anchor="middle">0.8 倍</text><line class="gridline" x1="455.0" x2="455.0" y1="24" y2="280"/><text class="tick" x="455.0" y="298.0" text-anchor="middle">1 倍</text><line class="gridline" x1="537.0" x2="537.0" y1="24" y2="280"/><text class="tick" x="537.0" y="298.0" text-anchor="middle">1.2 倍</text><line class="gridline" x1="619.0" x2="619.0" y1="24" y2="280"/><text class="tick" x="619.0" y="298.0" text-anchor="middle">1.4 倍</text><line class="axis" x1="455.0" x2="455.0" y1="16" y2="280" stroke-width="2"/><text class="tick" x="455.0" y="12" text-anchor="middle">長さ相応</text><text class="rowlabel" x="240" y="43.0" text-anchor="end" opacity="0.45">注意(!)が多い区間(数が少ない)</text><rect x="455.0" y="31.0" width="20.6" height="16" rx="3" style="fill: var(--text-secondary)" opacity="0.45"/><line x1="434.6" x2="554.3" y1="39.0" y2="39.0" style="stroke: var(--text-primary)" stroke-width="1.5" opacity="0.45"/><rect class="hit" x="10" y="24.0" width="650" height="30" data-tip="1.05 倍(80% の幅 0.95〜1.24)
 注意(!)が多い区間
 区間 7 か所・2 ステージ
-かかる時間の割合 57% に対して、失ったタイムの割合 60%"/><text class="rowlabel" x="240" y="73.0" text-anchor="end" opacity="0.45">きついコーナーが多い区間(数が少ない)</text><rect x="455.0" y="61.0" width="15.9" height="16" rx="3" style="fill: var(--text-secondary)" opacity="0.45"/><line x1="462.9" x2="475.3" y1="69.0" y2="69.0" style="stroke: var(--text-primary)" stroke-width="1.5" opacity="0.45"/><rect class="hit" x="10" y="54.0" width="650" height="30" data-tip="1.04 倍(80% の幅 1.02〜1.05)
+かかる時間の割合 57% に対して、失ったタイムの割合 60%"/><text class="rowlabel" x="240" y="73.0" text-anchor="end" opacity="0.45">緩いカーブ(5・6・sl・flt)が多い区間(数が少ない)</text><rect x="455.0" y="61.0" width="20.6" height="16" rx="3" style="fill: var(--text-secondary)" opacity="0.45"/><line x1="434.6" x2="554.3" y1="69.0" y2="69.0" style="stroke: var(--text-primary)" stroke-width="1.5" opacity="0.45"/><rect class="hit" x="10" y="54.0" width="650" height="30" data-tip="1.05 倍(80% の幅 0.95〜1.24)
+緩いカーブ(5・6・sl・flt)が多い区間
+区間 7 か所・2 ステージ
+かかる時間の割合 57% に対して、失ったタイムの割合 60%"/><text class="rowlabel" x="240" y="103.0" text-anchor="end" opacity="0.45">きついコーナーが多い区間(数が少ない)</text><rect x="455.0" y="91.0" width="15.9" height="16" rx="3" style="fill: var(--text-secondary)" opacity="0.45"/><line x1="462.9" x2="475.3" y1="99.0" y2="99.0" style="stroke: var(--text-primary)" stroke-width="1.5" opacity="0.45"/><rect class="hit" x="10" y="84.0" width="650" height="30" data-tip="1.04 倍(80% の幅 1.02〜1.05)
 きついコーナーが多い区間
 区間 7 か所・2 ステージ
-かかる時間の割合 55% に対して、失ったタイムの割合 57%"/><text class="rowlabel" x="240" y="103.0" text-anchor="end" opacity="0.45">ヘアピンが多い区間(数が少ない)</text><rect x="455.0" y="91.0" width="15.9" height="16" rx="3" style="fill: var(--text-secondary)" opacity="0.45"/><line x1="462.9" x2="475.3" y1="99.0" y2="99.0" style="stroke: var(--text-primary)" stroke-width="1.5" opacity="0.45"/><rect class="hit" x="10" y="84.0" width="650" height="30" data-tip="1.04 倍(80% の幅 1.02〜1.05)
+かかる時間の割合 55% に対して、失ったタイムの割合 57%"/><text class="rowlabel" x="240" y="133.0" text-anchor="end" opacity="0.45">ヘアピンが多い区間(数が少ない)</text><rect x="455.0" y="121.0" width="15.9" height="16" rx="3" style="fill: var(--text-secondary)" opacity="0.45"/><line x1="462.9" x2="475.3" y1="129.0" y2="129.0" style="stroke: var(--text-primary)" stroke-width="1.5" opacity="0.45"/><rect class="hit" x="10" y="114.0" width="650" height="30" data-tip="1.04 倍(80% の幅 1.02〜1.05)
 ヘアピンが多い区間
 区間 7 か所・2 ステージ
-かかる時間の割合 55% に対して、失ったタイムの割合 57%"/><text class="rowlabel" x="240" y="133.0" text-anchor="end" opacity="0.45">見えないコーナーが多い区間(数が少ない)</text><rect x="455.0" y="121.0" width="1.2" height="16" rx="3" style="fill: var(--text-secondary)" opacity="0.45"/><line x1="412.1" x2="500.0" y1="129.0" y2="129.0" style="stroke: var(--text-primary)" stroke-width="1.5" opacity="0.45"/><rect class="hit" x="10" y="114.0" width="650" height="30" data-tip="1.00 倍(80% の幅 0.90〜1.11)
+かかる時間の割合 55% に対して、失ったタイムの割合 57%"/><text class="rowlabel" x="240" y="163.0" text-anchor="end" opacity="0.45">見えないコーナーが多い区間(数が少ない)</text><rect x="455.0" y="151.0" width="1.2" height="16" rx="3" style="fill: var(--text-secondary)" opacity="0.45"/><line x1="412.1" x2="500.0" y1="159.0" y2="159.0" style="stroke: var(--text-primary)" stroke-width="1.5" opacity="0.45"/><rect class="hit" x="10" y="144.0" width="650" height="30" data-tip="1.00 倍(80% の幅 0.90〜1.11)
 見えないコーナーが多い区間
 区間 6 か所・1 ステージ
-かかる時間の割合 53% に対して、失ったタイムの割合 53%"/><text class="rowlabel" x="240" y="163.0" text-anchor="end" opacity="0.45">高速区間(数が少ない)</text><rect x="455.0" y="151.0" width="1.0" height="16" rx="3" style="fill: var(--text-secondary)" opacity="0.45"/><line x1="428.7" x2="482.7" y1="159.0" y2="159.0" style="stroke: var(--text-primary)" stroke-width="1.5" opacity="0.45"/><rect class="hit" x="10" y="144.0" width="650" height="30" data-tip="1.00 倍(80% の幅 0.94〜1.07)
+かかる時間の割合 53% に対して、失ったタイムの割合 53%"/><text class="rowlabel" x="240" y="193.0" text-anchor="end" opacity="0.45">高速区間(数が少ない)</text><rect x="455.0" y="181.0" width="1.0" height="16" rx="3" style="fill: var(--text-secondary)" opacity="0.45"/><line x1="428.7" x2="482.7" y1="189.0" y2="189.0" style="stroke: var(--text-primary)" stroke-width="1.5" opacity="0.45"/><rect class="hit" x="10" y="174.0" width="650" height="30" data-tip="1.00 倍(80% の幅 0.94〜1.07)
 高速区間
 区間 14 か所・2 ステージ
-かかる時間の割合 86% に対して、失ったタイムの割合 87%"/><text class="rowlabel" x="240" y="193.0" text-anchor="end" opacity="0.45">ジャンクションが多い区間(数が少ない)</text><rect x="443.0" y="181.0" width="12.0" height="16" rx="3" style="fill: var(--text-secondary)" opacity="0.45"/><line x1="428.6" x2="457.5" y1="189.0" y2="189.0" style="stroke: var(--text-primary)" stroke-width="1.5" opacity="0.45"/><rect class="hit" x="10" y="174.0" width="650" height="30" data-tip="0.97 倍(80% の幅 0.94〜1.01)
+かかる時間の割合 86% に対して、失ったタイムの割合 87%"/><text class="rowlabel" x="240" y="223.0" text-anchor="end" opacity="0.45">ジャンクションが多い区間(数が少ない)</text><rect x="443.0" y="211.0" width="12.0" height="16" rx="3" style="fill: var(--text-secondary)" opacity="0.45"/><line x1="428.6" x2="457.5" y1="219.0" y2="219.0" style="stroke: var(--text-primary)" stroke-width="1.5" opacity="0.45"/><rect class="hit" x="10" y="204.0" width="650" height="30" data-tip="0.97 倍(80% の幅 0.94〜1.01)
 ジャンクションが多い区間
 区間 5 か所・2 ステージ
-かかる時間の割合 40% に対して、失ったタイムの割合 39%"/><text class="rowlabel" x="240" y="223.0" text-anchor="end" opacity="0.45">最初の区間(スタートを含む)(数が少ない)</text><rect x="439.2" y="211.0" width="15.8" height="16" rx="3" style="fill: var(--text-secondary)" opacity="0.45"/><line x1="328.3" x2="549.4" y1="219.0" y2="219.0" style="stroke: var(--text-primary)" stroke-width="1.5" opacity="0.45"/><rect class="hit" x="10" y="204.0" width="650" height="30" data-tip="0.96 倍(80% の幅 0.69〜1.23)
+かかる時間の割合 40% に対して、失ったタイムの割合 39%"/><text class="rowlabel" x="240" y="253.0" text-anchor="end" opacity="0.45">最初の区間(スタートを含む)(数が少ない)</text><rect x="439.2" y="241.0" width="15.8" height="16" rx="3" style="fill: var(--text-secondary)" opacity="0.45"/><line x1="328.3" x2="549.4" y1="249.0" y2="249.0" style="stroke: var(--text-primary)" stroke-width="1.5" opacity="0.45"/><rect class="hit" x="10" y="234.0" width="650" height="30" data-tip="0.96 倍(80% の幅 0.69〜1.23)
 最初の区間(スタートを含む)
 区間 3 か所・2 ステージ
 かかる時間の割合 26% に対して、失ったタイムの割合 25%"/></svg><div class="tip"></div></div></div>
@@ -273,6 +280,21 @@ table.cmp td.weak { font-weight: 700; box-shadow: inset 3px 0 0 var(--accent); }
   <tbody>
   
     <tr><td>注意(!)が多い区間</td>
+    
+      <td class="num muted" title="区間 7 か所・2 ステージ。数が少ないので言い切れません">1.05<div class="small">数が少ない</div></td>
+      
+    
+      <td class="num muted">—</td>
+      
+    
+      <td class="num muted">—</td>
+      
+    
+      <td class="num muted">—</td>
+      
+    </tr>
+  
+    <tr><td>緩いカーブ(5・6・sl・flt)が多い区間</td>
     
       <td class="num muted" title="区間 7 か所・2 ステージ。数が少ないので言い切れません">1.05<div class="small">数が少ない</div></td>
       
