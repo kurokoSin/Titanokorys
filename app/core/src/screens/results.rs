@@ -8,6 +8,7 @@ use serde::Serialize;
 
 use super::{classify, find_label, find_times, fcmp, header, in_region, is_dnf, Kind};
 use crate::shot::{OcrBox, Shot};
+use crate::text::norm_key;
 
 /// スプリット画面の列見出し('SPLIT 1' … 'SPLIT 40')を探す上限。Python 版 SPLIT_SEARCH。
 pub const SPLIT_SEARCH: u32 = 40;
@@ -74,8 +75,56 @@ pub fn band_words(band: &[&OcrBox]) -> Vec<String> {
 /// 帯の文字 'Orewa |Partly Cloudy' を (ステージ, 天候) に分ける。Python 版 split_title。
 ///
 /// クイックプレイ(オンライン)の帯は 'ステージ名 | STAGE 1 OF 2' で、天候が無い。区切りの '|' は読めず、
-/// 代わりに '·' などの記号が混ざることがある。
+/// 代わりに '·' などの記号が混ざることがある。天候の OCR の揺れ('Partly C loudy')は snap_weather で直す。
 pub fn split_title(words: &[String], known_stage: Option<&str>) -> (String, String) {
+    let (stage, weather) = split_title_raw(words, known_stage);
+    (stage, snap_weather(&weather))
+}
+
+/// 帯の天候として名前を寄せる先。ゲームの天気 9 種(icons.rs)と KNOWN_WEATHER、帯に出る路面の状態。
+fn weather_names() -> impl Iterator<Item = &'static str> {
+    const GAME: [&str; 9] = [
+        "Clear", "Partly Cloudy", "Cloudy", "Overcast", "Light Rain", "Heavy Rain", "Light Snowfall",
+        "Heavy Snowfall", "Storm",
+    ];
+    GAME.into_iter().chain(KNOWN_WEATHER).chain(["Dry", "Wet"])
+}
+
+/// 帯の天候の OCR の揺れを既知の名前に寄せる。空白・記号・大小の違いは norm_key で無視して一致させ
+/// ('Partly C loudy')、それでも合わなければ 8 文字以上の名前に限り 1 文字違いまで丸める
+/// ('Partly 0 Cloudy')。候補が 1 つに決まらないもの・遠いものは読んだまま返す。
+pub fn snap_weather(s: &str) -> String {
+    let key = norm_key(s);
+    if key.is_empty() {
+        return s.to_string();
+    }
+    if let Some(w) = weather_names().find(|w| norm_key(w) == key) {
+        return w.to_string();
+    }
+    let mut near: Vec<&str> =
+        weather_names().filter(|w| norm_key(w).len() >= 8 && edit_distance(&norm_key(w), &key) <= 1).collect();
+    near.dedup();
+    match near.as_slice() {
+        [one] => one.to_string(),
+        _ => s.to_string(),
+    }
+}
+
+/// 2 つの ASCII 文字列の編集距離(挿入・削除・置換を 1 と数える)。
+fn edit_distance(a: &str, b: &str) -> usize {
+    let (a, b) = (a.as_bytes(), b.as_bytes());
+    let mut prev: Vec<usize> = (0..=b.len()).collect();
+    for (i, ca) in a.iter().enumerate() {
+        let mut cur = vec![i + 1; b.len() + 1];
+        for (j, cb) in b.iter().enumerate() {
+            cur[j + 1] = (prev[j] + usize::from(ca != cb)).min(prev[j + 1] + 1).min(cur[j] + 1);
+        }
+        prev = cur;
+    }
+    prev[b.len()]
+}
+
+fn split_title_raw(words: &[String], known_stage: Option<&str>) -> (String, String) {
     let joined = words.iter().map(|w| w.trim()).filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" ");
     let trim_bars = |s: &str| s.trim_matches(|c| c == ' ' || c == '|' || c == '｜').to_string();
 
