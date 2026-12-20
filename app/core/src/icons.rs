@@ -42,6 +42,10 @@ pub const CONDITION_REGION: (f64, f64, f64, f64) =
 /// 同じアイコンは 4K で差 0、1080p に縮めた画像や JPEG でも 2.7 以下(2026-12-19 に実物で測った)。
 /// 一番似ている別の天気どうし(Light Rain と Light Snowfall)は 1080p や JPEG にしても 5.9 以上離れている。
 const WEATHER_MAX_DISTANCE: f64 = 4.0;
+/// PC の画面を撮った画像(OBS のプレビューの窓、1366×768)では、同じ Cloudy の絵でも差が 6.9 だった(次に近い Overcast は 25.6)。
+/// この差までは、別の天気の見本が WEATHER_LOOSE_MARGIN 倍以上離れているときだけ決める。
+const WEATHER_LOOSE_DISTANCE: f64 = 10.0;
+const WEATHER_LOOSE_MARGIN: f64 = 2.0;
 /// 路面のコンディション: 同じ絵でも、カードの種類(路面の行数・Clubs)で位置が 1〜2 画素ずれて差が 9 まで出る。
 /// Dry と Wet の見本は 71 以上、Wet の 3 段階どうしも 23 以上離れているので、広めにしてよい。
 const CONDITION_MAX_DISTANCE: f64 = 15.0;
@@ -212,19 +216,27 @@ fn distance(a: &[[u8; 3]], b: &[[u8; 3]]) -> f64 {
 }
 
 fn classify(set: &[Template], px: &[[u8; 3]], max: f64) -> Option<&'static str> {
+    nearest(set, px).filter(|(_, d, _)| *d <= max).map(|(name, ..)| name)
+}
+
+/// いちばん近い見本の名前と差、別の名前でいちばん近い見本の差(無ければ無限大)。
+fn nearest(set: &[Template], px: &[[u8; 3]]) -> Option<(&'static str, f64, f64)> {
     if px.len() != (ICON_SIZE * ICON_SIZE) as usize {
         return None;
     }
-    set.iter()
-        .map(|(name, t)| (*name, distance(px, t)))
-        .min_by(|a, b| a.1.total_cmp(&b.1))
-        .filter(|(_, d)| *d <= max)
-        .map(|(name, _)| name)
+    let mut ds: Vec<(&'static str, f64)> = set.iter().map(|(name, t)| (*name, distance(px, t))).collect();
+    ds.sort_by(|a, b| a.1.total_cmp(&b.1));
+    let (name, d) = *ds.first()?;
+    let other = ds.iter().find(|(n, _)| *n != name).map_or(f64::INFINITY, |(_, d)| *d);
+    Some((name, d, other))
 }
 
-/// 天気アイコンの画素から天気の名前を決める。
+/// 天気アイコンの画素から天気の名前を決める。差が WEATHER_MAX_DISTANCE までなら決める。PC の画面を撮った画像は
+/// 解像度が低く色も少し違うので差が大きくなる。WEATHER_LOOSE_DISTANCE までは、別の天気の見本が
+/// WEATHER_LOOSE_MARGIN 倍以上離れているときだけ決める(見本どうしは近いもので差 5.9。取り違えないため)。
 pub fn weather(px: &[[u8; 3]]) -> Option<&'static str> {
-    classify(&WEATHER, px, WEATHER_MAX_DISTANCE)
+    let (name, d, other) = nearest(&WEATHER, px)?;
+    (d <= WEATHER_MAX_DISTANCE || (d <= WEATHER_LOOSE_DISTANCE && other >= d * WEATHER_LOOSE_MARGIN)).then_some(name)
 }
 
 /// 路面のコンディションの画素から名前(Dry / Wet / Snow)を決める。
@@ -286,6 +298,23 @@ mod tests {
         let black = vec![[0u8; 3]; (ICON_SIZE * ICON_SIZE) as usize];
         assert_eq!(weather(&black), None, "どの見本とも離れている");
         assert_eq!(condition(&black), None);
+    }
+
+    /// PC の画面を撮った画像(OBS のプレビューの窓、1366×768。サービスエリアの Hokono Lake)の天気と路面のアイコン。
+    const PC_CLOUDY: &str = "37354a37364c31445e286b8d1a84ad138cb7128db71684ad1e6a8e28425c2e2f46302e442c2c4326405d1a749c118fbc0e94c20d96c30d97c20e96c11093be187ea6264b672e2e452639541a739b1091c00e94c30e95c30e96c30f97c20d97c20d97c20e96c1187fa627425e205d80138dbb0d93c30e94c22a9ec673c0d988c9de51b2cf1699c20e98c21095be1e6e921b7ca51292c1269dc74caeceb3dde8e9f9fceafafddff4f765bad20f98c20f99c3188ab21986b239a0c5bee2eceaf9fbf1fdfef0fefff0fefff1fefebde1e932a4c61498c2148db71c80a972b2c8f5fdfdf7fffff7fffff7fffff7fffff8fffff3fbfcd7eef362abc31882ac1e779e56a1bce7f4f6fbfffffcfffffcfffffcfffffcfffffcfffff9fefe85bacb1d7ea6225f7f1d83ab5da8c393c3d597c4d697c4d697c4d697c4d697c4d688bed23791b3216a8e2b3e571d70951582ac1682ae1682af1682af1682af1682af1682af1682ae1d769d2a425e2f2f4428425d1d70961580ac1481ae1481ae1481ae1481ae1581ad1b769d284965312d44302e442f2e452b3c55206083187aa21681ac1681ac197ca61f67892a415b312e43332b42";
+    const PC_WET: &str = "4e55534d4f51484357525f8f5a7bc05a82ce5a82ce5a7cc25563954c45594d4d504f55544d50514c4b625971ad5d83cb6288cb4d77c66388ca527cc76085ca6a7fb24e4a634e4e504b4656596fa95a80c9a8bdde92abd37897cbc1d1e6688ac6b4c6e08ba6d25a72af4c4658515983577ec9698bc6e1eaf28ca5d0bccde4c8d7ea87a2cfe4edf47a98ce567eca565e8b5d76b16a94d76b92d185a3d7698cca8aa7d68aa6d66a8dca85a4d86a90d16d96d95f79b76686c68bb5ec7099d493b7e483a5d893b2dd96b4df82a4d896bbe5729ad58eb8ee6d8ecf6183c67ba5e08ab3ea7da5de88ade28aafe18aaee189aee27ea6df88b1e87fa9e3678ace5d77b5547ecc6892d77da8e484aee983ade783ade784aee97fa9e66994d7557ecb5d79b9555d8a5e84cf5b84d25983d15d86d35f88d45f89d45d86d35982d15a84d25e85d15861904e4a5e5e75b25c85d2446bbf4168bd4168bd4168bd4168bd4269bd5981d05f78b74f485d4f505352506b5e77b65980ce5780d05881d05781d05780d05980cf5e78b953506c4f4e524f5554504f53514c655a6aa06183c9608ad5608ad56284cb5d6ca4534c664f4e524e5554";
+
+    #[test]
+    fn icons_of_a_pc_screen_capture_are_named_when_the_other_weathers_are_far() {
+        let px = from_hex(PC_CLOUDY).unwrap();
+        let (_, near, other) = nearest(&WEATHER, &px).unwrap();
+        assert!(near > WEATHER_MAX_DISTANCE && near <= WEATHER_LOOSE_DISTANCE, "差 {near}");
+        assert!(other >= near * WEATHER_LOOSE_MARGIN, "別の天気 {other}");
+        assert_eq!(weather(&px), Some("Cloudy"));
+        assert_eq!(condition(&from_hex(PC_WET).unwrap()), Some("Wet"));
+        // 白い光などで崩れた絵(どの見本とも遠い)は決めない
+        let washed: Vec<[u8; 3]> = px.iter().map(|p| p.map(|v| v / 2 + 120)).collect();
+        assert_eq!(weather(&washed), None);
     }
 
     #[test]

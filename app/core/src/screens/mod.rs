@@ -154,14 +154,28 @@ pub fn classify(shot: &Shot) -> Kind {
     classify_boxes(&shot.boxes)
 }
 
+/// 見出しの画面名の行: header_of の画面名と同じ行(中心の高さの差 0.02 まで)の箱を、左から順につなぐ。
+/// 背景の光が重なると、1 行の見出しが 2 つの箱に分かれることがある(「SERVICE」と「ARLA」)。
+fn title_line(boxes: &[OcrBox]) -> String {
+    let top: Vec<&OcrBox> = boxes.iter().filter(|b| in_region(b, 0.0, 0.35, 0.0, 0.10)).collect();
+    let Some(last) = top.iter().copied().max_by(|a, b| fcmp(a.cy(), b.cy())) else {
+        return String::new();
+    };
+    let mut line: Vec<&OcrBox> = top.into_iter().filter(|b| (b.cy() - last.cy()).abs() <= 0.02).collect();
+    line.sort_by(|a, b| fcmp(a.x0, b.x0));
+    line.iter().map(|b| b.text.trim()).collect::<Vec<_>>().join(" ")
+}
+
 /// classify の本体。OCR の箱(画面全体、または見出しの部分だけ)から判定する。
 pub fn classify_boxes(boxes: &[OcrBox]) -> Kind {
     let (_, title) = header_of(boxes);
     let t = title.to_uppercase();
+    let line = title_line(boxes).to_uppercase();
     if t.contains("VEHICLE SELECT") {
         return Kind::Vehicle;
     }
-    if t.contains("SERVICE AREA") {
+    // 光が重なって「SERVICE ARLA」と読まれることがある(PC の画面を撮ったもの)。「SERVICE」で始まればサービスエリア
+    if t.contains("SERVICE AREA") || line.starts_with("SERVICE ") || line == "SERVICE" {
         return Kind::Service;
     }
     // Clubs / QUICK PLAY のイベントのステージ一覧。Time Trial の「STAGE SELECT」(天気も時間帯も無い)は入れない
@@ -188,6 +202,21 @@ pub fn classify_boxes(boxes: &[OcrBox]) -> Kind {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn bx(text: &str, x0: f64, y0: f64, x1: f64, y1: f64) -> OcrBox {
+        OcrBox { text: text.into(), x0, y0, x1, y1, score: 0.9 }
+    }
+
+    #[test]
+    fn a_service_heading_split_by_glare_is_still_the_service_area() {
+        // PC の画面を撮った画像で、見出しが「SERVICE」と「ARLA」の 2 つの箱に分かれた(見出しの部分だけを読んだとき)
+        let split = [bx("RIAL", 0.092, 0.038, 0.126, 0.070), bx("SERVICE", 0.047, 0.061, 0.142, 0.113), bx("ARLA", 0.133, 0.074, 0.185, 0.110)];
+        assert_eq!(classify_boxes(&split), Kind::Service);
+        // 1 つの箱で「SERVICE ARLA」と読まれたとき(画面全体を読んだとき)
+        assert_eq!(classify_boxes(&[bx("SERVICE ARLA", 0.047, 0.061, 0.185, 0.113)]), Kind::Service);
+        // 「SERVICES」のような別の語は入れない
+        assert_eq!(classify_boxes(&[bx("SERVICES", 0.047, 0.061, 0.185, 0.113)]), Kind::Other);
+    }
 
     #[test]
     fn times_round_trip_like_python() {
