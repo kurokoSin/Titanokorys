@@ -31,7 +31,7 @@ table.cmp td.weak { font-weight: 700; box-shadow: inset 3px 0 0 var(--accent); }
 <p class="sub">{{ t("insights-sub-1", combos=d.n_combos, runs=d.n_runs) }}
   {{ t("insights-sub-2") }}</p>
 <nav class="toc">
-  <a href="#weak">{{ t("insights-toc-weak") }}</a><a href="#drill">{{ t("insights-toc-drill") }}</a><a href="#priority">{{ t("insights-toc-priority") }}</a><a href="#learning">{{ t("insights-toc-learning") }}</a><a href="#tod">{{ t("insights-toc-tod") }}</a>
+  <a href="#weak">{{ t("insights-toc-weak") }}</a><a href="#drill">{{ t("insights-toc-drill") }}</a><a href="#priority">{{ t("insights-toc-priority") }}</a><a href="#learning">{{ t("insights-toc-learning") }}</a><a href="#tod">{{ t("insights-toc-tod") }}</a><a href="#stamina">{{ t("insights-toc-stamina") }}</a>
 </nav>
 
 {# 1. 弱点の傾向 #}
@@ -212,6 +212,28 @@ table.cmp td.weak { font-weight: 700; box-shadow: inset 3px 0 0 var(--accent); }
 </div>
 {% else %}
 <div class="card pad muted">{{ t("insights-tod-none") }}</div>
+{% endif %}
+</section>
+
+{# 5. 集中力の持続(休憩の目安) #}
+<section class="block" id="stamina">
+<h2>{{ t("insights-stamina-heading") }}</h2>
+<p class="lead">{{ t("insights-stamina-lead") }}</p>
+{% if d.stamina %}
+{{ verdict(d.stamina.verdict) }}
+<div class="card pad chart">
+  <div class="small" style="margin-bottom:4px"><b>{{ t("insights-stamina-runs-title") }}</b></div>
+  <div class="chart-wrap">{{ d.stamina.run_svg|safe }}<div class="tip"></div></div>
+</div>
+<div class="card pad chart" style="margin-top:12px">
+  <div class="small" style="margin-bottom:4px"><b>{{ t("insights-stamina-mins-title") }}</b>{{ t("insights-stamina-mins-note") }}</div>
+  <div class="chart-wrap">{{ d.stamina.min_svg|safe }}<div class="tip"></div></div>
+  <div class="small muted" style="margin-top:6px">
+    {{ t("insights-stamina-note-1") }}
+    {{ t("insights-stamina-note-2", min=d.min_stamina) }}</div>
+</div>
+{% else %}
+<div class="card pad muted">{{ t("insights-stamina-none") }}</div>
 {% endif %}
 </section>
 <script>

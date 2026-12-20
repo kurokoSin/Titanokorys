@@ -17,11 +17,11 @@ use crate::pyrandom::PyRandom;
 /// 時間帯ごとに、これ未満の走行数では言い切らない。
 pub const MIN_TOD_RUNS: usize = 15;
 /// 比べる相手より 5% 以上遅い走行を「崩れた走行」とする。
-const TOD_CRASH: f64 = 0.05;
+pub(super) const TOD_CRASH: f64 = 0.05;
 /// 中央値が 1% 以上離れ、80% の幅が 0 をまたがないときだけ「速め・遅め」と言う。
-const TOD_CLEAR: f64 = 0.01;
+pub(super) const TOD_CLEAR: f64 = 0.01;
 /// 比べる相手: 同じ組を別の日に走った、並び順で近い走行をこの数まで。
-const TOD_NEIGHBORS: usize = 3;
+pub(super) const TOD_NEIGHBORS: usize = 3;
 /// 1 日の区切り(この時刻より前は前の日として数える。夜から続けて走ることが多い)。
 const DAY_START: i64 = 5;
 /// 時間帯の幅の標本数(弱点の傾向と同じ 300)。
@@ -67,7 +67,7 @@ fn hour_of(taken_at: &str) -> Option<usize> {
 }
 
 /// 遊んだ日(5 時より前は前の日)。読めなければ None。
-fn play_day(taken_at: &str) -> Option<NaiveDate> {
+pub(super) fn play_day(taken_at: &str) -> Option<NaiveDate> {
     let dt = NaiveDateTime::parse_from_str(taken_at, "%Y-%m-%d %H:%M:%S")
         .or_else(|_| NaiveDateTime::parse_from_str(taken_at, "%Y-%m-%d %H:%M"))
         .ok()?;
@@ -148,19 +148,20 @@ pub fn time_of_day(tr: Tr, combos: &[Combo]) -> Option<Tod> {
     let all_dev: Vec<f64> = devs.iter().flatten().copied().collect();
     let crash_all = all_dev.iter().filter(|x| **x >= TOD_CRASH).count() as f64 / all_dev.len() as f64;
     Some(Tod {
-        svg: tod_svg(tr, &rows),
+        svg: tod_svg(tr, &rows, &tr.t("tod-label", &[])),
         hours_svg: tod_hours_svg(tr, &hours),
         verdict: tod_verdict(tr, &rows, crash_all, total),
     })
 }
 
 /// 時間帯ごとの横棒(0 から左右)。線は 80% の幅。右に走行数と崩れた走行の割合を書く(Python の tod_svg)。
-fn tod_svg(tr: Tr, rows: &[Band]) -> String {
+/// 集中力の持続(stamina)でも使う。label は図の名前。
+pub(super) fn tod_svg(tr: Tr, rows: &[Band], label: &str) -> String {
     let row_h = 34.0;
     let shown: Vec<&Band> = rows.iter().filter(|r| r.n > 0).collect();
     let mut svg = Svg::new(
         40.0 + row_h * shown.len() as f64 + 30.0,
-        &tr.t("tod-label", &[]),
+        label,
         Margin { left: 130.0, right: 180.0, top: 24.0, bottom: 30.0 },
     );
     let (l, r, t, b) = (svg.l, svg.r, svg.t, svg.b);
@@ -238,8 +239,9 @@ fn tod_svg(tr: Tr, rows: &[Band]) -> String {
                 ],
             ))
         ));
+        // hours が空(集中力の持続)なら、名前に括弧を付けない
         let tip = tr.t(
-            "tod-tip-row",
+            if row.hours.is_empty() { "stamina-tip-row" } else { "tod-tip-row" },
             &[
                 ("name", txt(&row.name)),
                 ("hours", txt(&row.hours)),

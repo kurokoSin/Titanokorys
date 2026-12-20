@@ -397,6 +397,15 @@ insights-tod-note-3 = "Off-pace runs" on the right is the share of runs 5% or mo
 insights-hours-title = When you drive
 insights-hours-note = { " " }(Runs per hour, starting at 5:00 and running from evening through midnight. Dashed lines mark time bands.)
 insights-tod-none = Not enough runs with a known date and time yet.
+insights-toc-stamina = Focus over a session
+insights-stamina-heading = Focus over a session (when to take a break)
+insights-stamina-lead = From which run, or after how many minutes in a row, your times drop. Use it to plan breaks.
+insights-stamina-runs-title = Run number in a row
+insights-stamina-mins-title = Minutes into the session
+insights-stamina-mins-note = { " " }(time since the results screen of the session's first run)
+insights-stamina-note-1 = As with the time of day, the horizontal axis is how many % faster or slower than runs on the same stage and car before and after on other days. The line is the 80% range.
+insights-stamina-note-2 = A gap of more than 30 minutes since the previous run starts a new session. Groups with fewer than { $min } runs are faded and not stated as firm.
+insights-stamina-none = Not enough runs with a known date and time yet.
 
 # ---- Import (import.html)
 import-title = Import
@@ -783,6 +792,27 @@ tod-crashy-detail = Runs 5% or more slower: { $crash }% (overall { $all }%)
 tod-detail = { $name } ({ $hours }): { $med }% (80% range { $lo }–{ $hi }%, { $n } runs)
 tod-note = From { $n } runs. Each run is compared with the runs before and after it on the same stage and car on other days (so improvement isn't counted). Hours 0–5 count as the night of the previous day.
 tod-note-few = { $list } has fewer than { $min } runs, so I won't say more.
+stamina-run = Run { $n }
+stamina-run-more = Run { $n }+
+stamina-min = { $a }–{ $b } min
+stamina-min-more = { $a }+ min
+stamina-run-label = Time difference by run number in a row, against runs on other days
+stamina-min-label = Time difference by time spent driving in a row, against runs on other days
+stamina-tip-row = { $name }
+    { $med }% against runs on other days (80% range { $lo }–{ $hi }%)
+    Of { $n } runs, { $crash }% were slips (5% or more slower)
+stamina-detail = { $name }: { $med }% (80% range { $lo }–{ $hi }%, { $n } runs, slips { $crash }%)
+stamina-why-slow = your times get slower
+stamina-why-crash = slips become more frequent
+stamina-head-both = Take a break after about { $runs } runs or { $mins } minutes
+stamina-head-runs = Take a break about every { $runs } runs
+stamina-head-mins = Take a break after about { $mins } minutes
+stamina-item-runs = From { $name }, { $why } ― take a breather after { $runs } runs
+stamina-item-mins = At { $name } into a session, { $why } ― take a breather after { $mins } minutes
+stamina-head-none = Your times don't drop when you keep driving
+stamina-item-fine = No drop up to { $runs } and { $mins } ― longer sessions are still few
+stamina-item-more = { $name } has only { $n } runs ― { $left } more runs and I can tell
+stamina-note = From { $n } runs. A gap of more than { $gap } minutes since the previous run starts a new session (a break). As with the time of day, each run is compared with the runs before and after it on the same stage and car on other days (so improvement isn't counted). Groups with fewer than { $min } runs aren't stated as firm.
 
 # ---- 取り込みの注意(notice.rs・取り込み画面)
 notice-heading = { $name }: could not read the heading ({ $error })

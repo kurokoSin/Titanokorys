@@ -5,6 +5,7 @@
 pub mod drill;
 pub mod learning;
 pub mod priority;
+pub mod stamina;
 pub mod tod;
 pub mod weakness;
 
@@ -195,11 +196,13 @@ pub struct Insights {
     pub priority: Option<priority::Priority>,
     pub learning: Option<learning::Learning>,
     pub tod: Option<tod::Tod>,
+    pub stamina: Option<stamina::Stamina>,
     pub min_weak: usize,
     pub min_surface: usize,
     pub min_learn: usize,
     pub min_learn_at: usize,
     pub min_tod: usize,
+    pub min_stamina: usize,
 }
 
 /// 分析を全部作る(Python の insights.build)。stage_url は (ステージ名, 車 または None) から URL を作る。
@@ -215,12 +218,14 @@ pub fn build(tr: crate::i18n::Tr, con: &Connection, stage_url: &dyn Fn(&str, Opt
         priority: priority::priority(tr, &combos, stage_url),
         learning: learn,
         tod: tod::time_of_day(tr, &combos),
+        stamina: stamina::stamina(tr, &combos),
         weak,
         min_weak: MIN_WEAK_RUNS,
         min_surface: MIN_SURFACE_COMBOS,
         min_learn: MIN_LEARN_RUNS,
         min_learn_at: MIN_LEARN_AT,
         min_tod: tod::MIN_TOD_RUNS,
+        min_stamina: stamina::MIN_STAMINA_RUNS,
     })
 }
 

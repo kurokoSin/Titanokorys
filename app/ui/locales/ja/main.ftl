@@ -367,6 +367,15 @@ insights-tod-note-3 = 右の「崩れた走行」は、比べる相手より 5% 
 insights-hours-title = 何時に走っているか
 insights-hours-note = (1 時間ごとの走行数。5 時から始めて、夜から深夜を続けて並べています。破線は時間帯の区切り)
 insights-tod-none = 日時の分かる走行が、まだ足りません。
+insights-toc-stamina = 集中力の持続
+insights-stamina-heading = 集中力の持続(休憩の目安)
+insights-stamina-lead = 続けて走ると、何走目・何分目からタイムが落ちるか。休憩を入れる目安にします。
+insights-stamina-runs-title = 続けて何走目か
+insights-stamina-mins-title = 走り始めて何分目か
+insights-stamina-mins-note = (その回の最初の走行の結果画面からの時間)
+insights-stamina-note-1 = 横軸は、時間帯とタイムと同じく、同じステージ・車を別の日に走った前後の走行と比べて、何 % 速い・遅いか。線は 80% の幅。
+insights-stamina-note-2 = 前の走行から 30 分より空いたら、休憩をはさんだ別の回として数え直します。{ $min } 走に足りない区切りは薄く出し、言い切りません。
+insights-stamina-none = 日時の分かる走行が、まだ足りません。
 
 # ---- 取り込み(import.html)
 import-title = 取り込み
@@ -720,6 +729,27 @@ tod-crashy-detail = 5% 以上遅い走行が { $crash }%(全体は { $all }%)
 tod-detail = { $name }({ $hours }): { $med }%(80% の幅 { $lo }〜{ $hi }%、{ $n } 走)
 tod-note = { $n } 走から。比べる相手は、同じステージ・車を別の日に走った、前後の走行です(上達の分を除くため)。0〜5 時は前の日の夜の続きとして数えます。
 tod-note-few = { $list }は { $min } 走に足りないので言い切りません。
+stamina-run = { $n } 走目
+stamina-run-more = { $n } 走目〜
+stamina-min = { $a }〜{ $b } 分
+stamina-min-more = { $a } 分〜
+stamina-run-label = 続けて何走目かごとの、別の日の走りと比べたタイムの差
+stamina-min-label = 続けて走った時間ごとの、別の日の走りと比べたタイムの差
+stamina-tip-row = { $name }
+    別の日の走りより { $med }%(80% の幅 { $lo }〜{ $hi }%)
+    { $n } 走のうち、5% 以上遅い崩れた走行が { $crash }%
+stamina-detail = { $name }: { $med }%(80% の幅 { $lo }〜{ $hi }%、{ $n } 走・崩れた走行 { $crash }%)
+stamina-why-slow = タイムが遅くなる
+stamina-why-crash = 崩れた走行が増える
+stamina-head-both = { $runs } 走か { $mins } 分を目安に休憩を
+stamina-head-runs = { $runs } 走ごとに休憩を挟むのが目安
+stamina-head-mins = { $mins } 分を目安に休憩を
+stamina-item-runs = { $name }から{ $why } ― { $runs } 走したら一息入れる
+stamina-item-mins = 走り始めて{ $name }は{ $why } ― { $mins } 分を過ぎたら一息入れる
+stamina-head-none = 続けて走っても、タイムは落ちていません
+stamina-item-fine = { $runs }・{ $mins }までは崩れていません ― それより長く続けた回は、まだ少ない
+stamina-item-more = { $name }は { $n } 走だけ ― あと { $left } 走で言えます
+stamina-note = { $n } 走から。前の走行から { $gap } 分より空いたら、休憩をはさんだ別の回として数えます。比べる相手は、時間帯とタイムと同じく、同じステージ・車を別の日に走った前後の走行です(上達の分を除くため)。{ $min } 走に足りない区切りは言い切りません。
 
 # ---- 取り込みの注意(notice.rs・取り込み画面)
 notice-heading = { $name }: 見出しを読めませんでした({ $error })
